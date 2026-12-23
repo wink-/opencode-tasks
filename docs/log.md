@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-23
+* **Desktop verification**: first live pass on a Windows OpenCode Desktop (plugin host contract 1.23) confirmed the Tasks picker row, the submitted list, Accept and Reject clicks, the queued decision messages and `tasks_clear`; see README.md § Verification. The pending count, empty state, restart persistence, early Send decisions footer and send-failure retry remain mock-host coverage so far.
 * **The Tasks panel**: the plugin gained its shape. [architecture.md](architecture.md) describes the entry, the model, the panel, the per-session store and the prompt that carries decisions back; [tools.md](tools.md) gives the exact semantics of `tasks_request`, `tasks_status` and `tasks_clear`; [decisions.md](decisions.md) records why the panel has one picker row through a menu item, why nothing is accepted without a click, and why decisions go back as one queued prompt with a stable message id.
 * **Decisions in batches**: after the first review, a batch of decisions is written to the store, with its message and its id, before it leaves, and kept until the server acknowledges it; a retry resends that message, later decisions go in the next batch, and an acknowledgement is matched to the decision it carried. See the second section of [decisions.md](decisions.md).
 * **A batch outlives the list**: after the second review, the footer stays over the empty state while a batch is unacknowledged, so decisions that did not get through can still be sent after the agent clears the list.

@@ -96,11 +96,30 @@ After `tasks_request`, let the turn end: the decisions arrive later as a queued 
 `tasks_status` tells which decisions have been sent, and `tasks_clear` with `resolvedOnly: true`
 removes the ones dealt with.
 
+## Verification
+
+First live pass: 2026-12-23, Windows OpenCode Desktop (plugin host contract 1.23), installed with
+the folder route and enabled with `server-write`.
+
+- **Picker.** One **Tasks** row appeared in the side-panel picker beside Review.
+- **Panel and decisions.** `tasks_request` stored three test items; the tab opened showing them.
+  Clicking **Accept** on each updated the state, and after the last click one queued prompt,
+  `Tasks decisions: Accepted: ...`, reached the session. A second single-item pass clicked
+  **Reject** and sent `Tasks decisions: Rejected: ...`. `tasks_status` reported the matching
+  status, `sent: true` and `unsent: 0`.
+- **Clear.** `tasks_clear({ resolvedOnly: true })` removed the decided items and `tasks_status`
+  returned an empty list.
+- **Covered by the mock host, not yet live-clicked.** The pending count on the picker and tab,
+  the empty state, persistence across a Desktop restart, the early **Send decisions** footer and
+  the send-failure retry are exercised by `tests/test-gui.mjs`; the footer and retry have not been
+  clicked on a live Desktop.
+
 ## Limitations
 
 - **Experimental API.** The GUI plugin API is experimental (contract 1.22 here). The plugin is
   checked against the OpenCode Desktop 2.6.7 declarations (contract 1.23), in tests and by
-  type-checking, and has not been run on a real Desktop from the machine that built it.
+  type-checking. It had its first live pass on a Windows OpenCode Desktop (plugin host contract
+  1.23) on 2026-12-23; see [Verification](#verification).
 - **Native Desktop only.** OpenCode Web ignores external GUI packages. The TUI does not load it.
 - **A remote server's sessions.** A Desktop window on a remote server (such as Streetcats) loads
   this plugin from the Desktop machine. Its tools then work for the remote session while that
