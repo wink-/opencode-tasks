@@ -97,14 +97,19 @@ function footer(view, env, sid, state) {
   ])
 }
 
+function emptyState() {
+  return ui.col({ key: "tasks-empty", w: "full", h: "full", justify: "center", align: "center", pad: 16 }, [
+    ui.text(EMPTY, { key: "tasks-empty-text", size: 12, color: "text-weak", textAlign: "center" }),
+  ])
+}
+
+// The list, and under it the footer while a decision waits for the server. A batch that was not
+// acknowledged keeps its footer even when the list has been cleared since: the decisions were
+// made, and this is the only place they can be sent from.
 function body(view, env, sid) {
   const state = env.state(sid)
-  if (state.items.length === 0) {
-    return ui.col({ key: "tasks-empty", w: "full", h: "full", justify: "center", align: "center", pad: 16 }, [
-      ui.text(EMPTY, { key: "tasks-empty-text", size: 12, color: "text-weak", textAlign: "center" }),
-    ])
-  }
   const rows = []
+  if (state.items.length === 0) rows.push(emptyState())
   state.items.forEach((item, index) => {
     if (index > 0) rows.push(ui.divider({ key: `tasks-divider-${index}` }))
     rows.push(itemView(view, env, sid, item))

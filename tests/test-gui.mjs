@@ -214,6 +214,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   let tree = render(first, "ses_1")
   assert.deepEqual(texts(tree), ["No tasks need acceptance."], "nothing but one quiet line")
   assert.deepEqual(buttons(tree), [], "no button, no footer, no helper text")
+  assert.equal(tree.children.filter(Boolean).length, 1, "the empty state alone")
   assert.equal(panel.tabTitle("ses_1"), "Tasks")
   assert.equal(item.detail("ses_1"), null)
   assert.equal(item.opened("ses_1"), false)
@@ -487,6 +488,33 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.equal(state(second, "ses_1").outbox, null)
 }
 
+// --- a batch that outlives its tasks: the footer stays until the server has it ------------------------------
+{
+  const before = requests.length
+  tool("tasks_request").call({ items: [{ id: "gone", title: "Cleared soon" }] }, as("ses_1"))
+  respond = () => { throw new Error("socket closed") }
+  button(render(first, "ses_1"), "tasks-gone-accept").props.onPress()
+  await settled()
+  assert.equal(requests.length, before + 1)
+  const lost = requests.at(-1)[2]
+  // The agent clears the list while the answer is missing. The decisions were made: they are still owed.
+  tool("tasks_clear").call({ resolvedOnly: true }, as("ses_1"))
+  assert.deepEqual(state(first, "ses_1").items, [], "every task of the session was decided, so every one is cleared")
+  let tree = render(first, "ses_1")
+  assert.deepEqual(texts(tree).slice(0, 1), ["No tasks need acceptance."], "the list is empty and says so")
+  assert.deepEqual(buttons(tree), ["Retry sending 1 decision"], "and the batch that did not get through can still be sent from here")
+  assert.ok(texts(tree).includes("The last attempt failed. Nothing was sent."), "with its footer, over the empty state")
+  respond = () => ({ ok: true, status: 200, json: {} })
+  button(tree, "tasks-send").props.onPress()
+  await settled()
+  assert.deepEqual([requests.at(-1)[2].id, requests.at(-1)[2].text], [lost.id, lost.text], "the same message, under the same id")
+  assert.equal(state(first, "ses_1").outbox, null)
+  tree = render(first, "ses_1")
+  assert.deepEqual(texts(tree), ["No tasks need acceptance."])
+  assert.deepEqual(buttons(tree), [], "nothing left to send: no footer over the empty state")
+  assert.equal(tree.children.filter(Boolean).length, 1)
+}
+
 // --- the other two tools ----------------------------------------------------------------------------------
 {
   const status = tool("tasks_status").call({}, as("ses_2"))
@@ -499,7 +527,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.equal(panel.tabTitle("ses_2"), "Tasks (1)")
   const all = tool("tasks_clear").call({}, as("ses_2"))
   assert.deepEqual([all.removed, all.counts], [1, { total: 0, pending: 0, accepted: 0, rejected: 0, unsent: 0 }])
-  assert.deepEqual(render(first, "ses_2").children.length, 1)
+  assert.equal(render(first, "ses_2").children.filter(Boolean).length, 1, "the empty state alone")
   assert.deepEqual(texts(render(first, "ses_2")), ["No tasks need acceptance."])
 }
 
@@ -546,7 +574,6 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   entry.__setup(second.ctx)
   assert.equal(second.panels[0].tabTitle("ses_1"), "Tasks", "nothing pending in that session by now")
   assert.deepEqual(texts(render(second, "ses_1")), texts(render(first, "ses_1")), "the new window draws what the first one does")
-  assert.ok(texts(render(second, "ses_1")).includes("New same"))
   const request = second.tools.find((t) => t.name === "tasks_request").call({ items: [{ id: "again", title: "Again" }] }, as("ses_1"))
   assert.equal(request.added.length, 1)
 }

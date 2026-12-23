@@ -40,7 +40,8 @@ user ──Accept / Reject──▶ gui/panel.js ──▶ decide() ──▶ Se
   `{ id, title, detail?, status, sent, createdAt, updatedAt, decidedAt? }`. The `outbox` is the
   batch of decisions on its way to the server and not yet acknowledged: its message, its id, and
   the decision each of its tasks had when it was sent. The store is kept by Desktop; nothing is
-  written to the server until a decision is sent.
+  written to the server until a decision is sent. A batch outlives the list: cleared or not, the
+  panel offers to send it until the server has it.
 - **Tools.** `tasks_request`, `tasks_status` and `tasks_clear` run on the client `rune` MCP
   server. Their session is `context.targetSessionId || context.sessionId`: a subagent's call lands
   in the session it works for. See [tools](tools.md).

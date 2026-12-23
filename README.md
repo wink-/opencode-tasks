@@ -114,7 +114,8 @@ removes the ones dealt with.
   agent sees it when it finishes its current work. A send that fails leaves the decisions in the
   panel and says so; a retry resends the same message under the same id and cannot send the batch
   twice. A decision made while an earlier batch is unacknowledged goes in the next message, so the
-  agent may get two short messages rather than one.
+  agent may get two short messages rather than one. A batch that has not got through stays
+  sendable from the panel's footer even after the list is cleared.
 
 ## Tests
 
