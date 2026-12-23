@@ -1,24 +1,160 @@
 # opencode-tasks
 
-Tasks panel for OpenCode Desktop: an agent-submitted task list that requires explicit click acceptance in the session side panel
+A **Tasks** panel for OpenCode Desktop. An agent submits a task list; the list appears in the
+session's side panel; the user accepts or rejects each task by click; the decisions go back to the
+agent as one message.
 
-## Layout
+It is a GUI plugin only (plugin contract 1.22, verified against the OpenCode Desktop 2.6.7
+declarations). It has no server, TUI or web part.
 
-- `src/` — implementation
-- `scripts/lab.sh` — bring up a disposable local environment
-- `scripts/test.sh` — automated tests
-- `eval/evaluate.sh` — evaluation entry point; logs go in `eval/results/`
-- `deploy/manifest.yaml` — target definitions and health checks (no secrets)
-- `docs/` — OKF v0.3 documentation bundle
-- `PROJECT.md` — charter, victory criteria, stage, and evaluation plan
+## How it works
 
-## Quick start
+1. The agent calls `tasks_request` with up to 20 tasks. The panel opens for the session and the
+   call returns at once: nothing waits for a click.
+2. The user clicks **Accept** or **Reject** on each task. Nothing is accepted by default and there
+   is no "accept all".
+3. When the last pending task is decided, the plugin sends one message to the session, queued
+   behind the work in progress, naming every task by id and title:
 
-```bash
-./scripts/lab.sh
-~/lab/bin/lab eval opencode-tasks
+   ```text
+   Tasks decisions: Accepted: fix-login Fix the login; add-tests Add tests. Rejected: rewrite Rewrite everything.
+   ```
+
+   If the user wants the decided ones to go before the rest, the panel's **Send decisions** button
+   sends them early.
+
+## What you see
+
+- **In the side panel's picker** (the list that offers Review, Browser, Terminal, Open file and
+  Media): one row, **Tasks**, with `N pending` once there are any, and a tick while the tab is open.
+- **As a tab** of the session's side region, titled `Tasks`, or `Tasks (N)` with N pending.
+- With no tasks: one quiet line, "No tasks need acceptance."
+- With tasks: a compact list. A pending task shows its title, its detail if it has one, and two
+  buttons, **Accept** and **Reject**. A decided task shows **Accepted** or **Rejected**, then
+  `Sent` once the decision has reached the agent, and stays listed until the agent clears it.
+- While a decision has not been sent: a footer with a **Send N decisions** button. If a send
+  failed, the footer says so and offers **Retry sending N decisions**.
+
+## Install (OpenCode Desktop)
+
+Desktop loads GUI plugins from its **own** machine, in two ways: the package is configured in the
+config of Desktop's own local server, or a copy of this repository's `gui/` folder sits in
+Desktop's plugin folder. A window attached to a remote server never loads GUI plugins from that
+server.
+
+### Windows, folder route
+
+`<data>` is `%APPDATA%\rune-opencode`. The folder is
+`%APPDATA%\rune-opencode\plugins\opencode-tasks\`, holding exactly the four files of `gui/`:
+`plugin.toml`, `init.js`, `model.js`, `panel.js`. Desktop reads only `plugin.toml`, `*.js`,
+`locales/*.json` and `icons/*.svg` from it.
+
+```powershell
+$dir = "$env:APPDATA\rune-opencode\plugins\opencode-tasks"
+New-Item -ItemType Directory -Force $dir | Out-Null
+# A tag once there is a release, or a commit id. The files come from that revision of this public repository.
+$rev = "main"
+$files = "plugin.toml", "init.js", "model.js", "panel.js"
+foreach ($f in $files) {
+  Invoke-WebRequest "https://raw.githubusercontent.com/wink-/opencode-tasks/$rev/gui/$f" -OutFile "$dir\$f"
+}
+Get-ChildItem $dir | Get-FileHash -Algorithm SHA256
 ```
 
-Lab rules live in [`~/AGENTS.md`](../../AGENTS.md). This project is built and
-evaluated on Oracle; it is deployed on `opencode-plugin` by its target owner, not
-from the lab.
+The last line prints each file's SHA-256; `scripts/lab.sh` in a checkout of the same revision
+prints the same four, to compare. Do not add a second copy from another source: a local folder
+outranks a package with the same id, and two packages with one id leave one refused.
+
+For one launch without installing: `opencode-desktop --plugin-dir <folder>`.
+
+### Then
+
+1. Restart OpenCode Desktop. On the first run it asks you to enable the plugin; this one requests
+   the **server-write** capability, because a decision is sent as a prompt. Choose **Enable**. The
+   prompt returns whenever a file in the folder changes.
+2. Verify. **Settings › Extensions › Plugins** lists `opencode-tasks` as enabled. From a terminal,
+   `opencode-desktop --plugin-index` prints every plugin and what it contributed. The plugin
+   console shows `[tasks] loaded`.
+3. Open the side panel's picker: **Tasks** is there, beside Review.
+
+## For agents: the three tools
+
+On Desktop's client `rune` MCP server, so they exist only for a session that is open in a Desktop
+window (a remote server's session included: the tools run in Desktop, not on the server).
+
+| Tool | Does | Returns |
+| --- | --- | --- |
+| `tasks_request` | Stores 1 to 20 tasks (at most 50 at once) and opens the panel. A stored `id` keeps its decision and takes the new title and detail; a new `id` is a new pending task; `replace: true` drops every task the call does not name. | `added`, `updated` (ids), `removed` (count), the tasks, `counts`, and `state: "pending"` while any awaits a decision |
+| `tasks_status` | Reads. | each task's `id`, `title`, `detail`, `status`, `sent`, and `counts` |
+| `tasks_clear` | Empties the panel; with `resolvedOnly: true` only the decided tasks go. | `removed`, `counts` |
+
+A call is scoped to the session it works for (`targetSessionId`, else `sessionId`), must answer
+within 30 seconds, and never waits for the user. A refused call changes nothing and names the rule
+it broke. The full semantics, with limits and examples, are in [docs/tools.md](docs/tools.md).
+
+After `tasks_request`, let the turn end: the decisions arrive later as a queued user message.
+`tasks_status` tells which decisions have been sent, and `tasks_clear` with `resolvedOnly: true`
+removes the ones dealt with.
+
+## Limitations
+
+- **Experimental API.** The GUI plugin API is experimental (contract 1.22 here). The plugin is
+  checked against the OpenCode Desktop 2.6.7 declarations (contract 1.23), in tests and by
+  type-checking, and has not been run on a real Desktop from the machine that built it.
+- **Native Desktop only.** OpenCode Web ignores external GUI packages. The TUI does not load it.
+- **A remote server's sessions.** A Desktop window on a remote server (such as Streetcats) loads
+  this plugin from the Desktop machine. Its tools then work for the remote session while that
+  session is open in the window; they are Desktop's client `rune` tools, not the server's, and the
+  server's own browser, knobs and settings tools are unaffected.
+- **The 30-second cap.** A tool call that waited for clicks would fail, so acceptance is
+  asynchronous: the call returns, and a click sends a queued prompt.
+- **Where tasks live.** In Desktop's store for the session, in the Desktop profile that received
+  them. Nothing is written to the server until a decision is sent.
+- **A send is a turn.** Each batch of decisions is one user prompt with `delivery: "queue"`, so the
+  agent sees it when it finishes its current work. A send that fails leaves the decisions in the
+  panel and says so; a retry resends the same message under the same id and cannot send the batch
+  twice. A decision made while an earlier batch is unacknowledged goes in the next message, so the
+  agent may get two short messages rather than one. A batch that has not got through stays
+  sendable from the panel's footer even after the list is cleared.
+
+## Tests
+
+```bash
+npm test                                   # the four suites, with Node 24 or later
+node tests/test-contract.mjs               # the contract allowlist and the tool that writes it
+node tests/test-package.mjs                # package layout, plugin.toml against the release's schema
+node tests/test-model.mjs                  # the model: validation, upsert, decisions, the message id
+node tests/test-gui.mjs                    # the plugin in a strict mock host, through the whole flow
+node tests/typecheck-gui.mjs --dts <opencode.d.ts> --tsc <typescript/bin/tsc>   # against the real declarations
+bash eval/evaluate.sh                      # the lab's gate: scripts/test.sh
+```
+
+The harness checks every `ui.*` props object, spec object, service member and context member
+against `tests/contracts/opencode-plugin-contract.v2.6.7.json`, generated from the release's real
+`opencode.d.ts`. It is regenerated, never edited by hand:
+
+```bash
+curl -fsSL -o /tmp/opencode/opencode.d.ts \
+  https://raw.githubusercontent.com/anomalyco/opencode/v2.6.7/packages/desktop/plugins/opencode.d.ts
+node tests/tools/extract-contract.mjs /tmp/opencode/opencode.d.ts \
+  --repository https://github.com/anomalyco/opencode --ref v2.6.7 \
+  --path packages/desktop/plugins/opencode.d.ts \
+  --out tests/contracts/opencode-plugin-contract.v2.6.7.json
+```
+
+`plugin.toml` is validated against that release's own `plugin.schema.json`, kept beside the
+allowlist with its digest.
+
+## CI
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pull requests and pushes to `main`:
+`npm test`, then a type-check of `gui/*.js` against the real 2.6.7 declarations with TypeScript,
+then `eval/evaluate.sh`.
+
+## Files
+
+- `gui/plugin.toml`, `gui/init.js`, `gui/model.js`, `gui/panel.js`: the plugin, everything Desktop loads.
+- `tests/`: the suites, the contract guard, the allowlist and its generator.
+- `docs/`: [architecture](docs/architecture.md), [the tools](docs/tools.md),
+  [the decisions](docs/decisions.md).
+- `PROJECT.md`: the charter. `eval/`: the evaluation gate and its rubric.

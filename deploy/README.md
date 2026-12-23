@@ -1,5 +1,17 @@
 # Deployment — opencode-tasks
 
+## This project's target
+
+The target is a person's OpenCode Desktop. A release is the four files of `gui/` (`plugin.toml`,
+`init.js`, `model.js`, `panel.js`) copied into `<data>/plugins/opencode-tasks/` on that machine
+(Windows: `%APPDATA%\rune-opencode\plugins\opencode-tasks\`), or run for one launch with
+`opencode-desktop --plugin-dir <folder>`. `scripts/lab.sh` stages the folder and prints each
+file's SHA-256 to compare with the copy. Desktop asks to enable the plugin on the first run; the
+plugin requests the `server-write` capability because a decision is sent as a prompt.
+
+Rollback is removing that folder, or restoring the four files of the previous revision, and
+restarting Desktop. The plugin keeps no state on any server.
+
 Oracle is the laboratory. It builds, evaluates, and tags releases, but it never
 deploys them.
 

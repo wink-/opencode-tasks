@@ -1,0 +1,2422 @@
+{
+  "contract": "1.23",
+  "source": {
+    "sha256": "790df761d9350375afe19c80e91116564a89a4e6a08678a6788f852ae9cc3928",
+    "repository": "https://github.com/anomalyco/opencode",
+    "ref": "v2.6.7",
+    "path": "packages/desktop/plugins/opencode.d.ts"
+  },
+  "context": "WindowContext",
+  "ui": {
+    "box": [
+      "UiBoxProps"
+    ],
+    "row": [
+      "UiBoxProps"
+    ],
+    "col": [
+      "UiBoxProps"
+    ],
+    "frame": [
+      "UiFrameProps"
+    ],
+    "text": [
+      "UiTextProps"
+    ],
+    "button": [
+      "UiButtonProps"
+    ],
+    "badge": [
+      "UiBadgeProps"
+    ],
+    "divider": [
+      "UiDividerProps"
+    ]
+  },
+  "services": {
+    "Sessions": "SessionsService",
+    "Models": "ModelsService",
+    "Server": "ServerService",
+    "Servers": "ServersService",
+    "Http": "HttpService",
+    "Process": "ProcessService",
+    "Store": "StoreService",
+    "Contracts": "ContractsService",
+    "Console": "ConsoleService",
+    "Toast": "ToastService",
+    "Popover": "PopoverService",
+    "Dialog": "DialogService",
+    "Tabs": "TabsService",
+    "Menu": "MenuService",
+    "Layout": "LayoutService",
+    "Links": "LinksService",
+    "Commands": "CommandsService",
+    "Theme": "ThemeService",
+    "App": "AppService",
+    "System": "SystemService",
+    "Notifications": "NotificationsService",
+    "Workspace": "WorkspaceService",
+    "Diff": "DiffService",
+    "Terminal": "TerminalService",
+    "Browser": "BrowserService",
+    "Composer": "ComposerService",
+    "Office": "OfficeService",
+    "Updater": "UpdaterService",
+    "Diagnostics": "DiagnosticsService",
+    "Power": "PowerService",
+    "Qr": "QrService",
+    "Images": "ImagesService",
+    "Video": "VideoService",
+    "Audio": "AudioService",
+    "I18n": "I18nService",
+    "WebSocket": "WebSocketService",
+    "Plugins": "PluginsService",
+    "Embeds": "EmbedsService",
+    "Windows": "WindowsService",
+    "Timeline": "TimelineService",
+    "Comments": "CommentsService",
+    "Shaders": "ShadersService",
+    "Secrets": "SecretsService"
+  },
+  "specs": {
+    "panel": "PanelSpec",
+    "command": "CommandSpec",
+    "slash": "CommandSlash",
+    "menuItemSessionPanel": "SessionPanelMenuItemSpec",
+    "mcpTool": "McpToolSpec",
+    "openPanel": "OpenPanelOptions",
+    "serverRequest": "ServerRequestOptions"
+  },
+  "interfaces": {
+    "AppService": {
+      "members": [
+        "Version",
+        "Channel",
+        "Platform",
+        "Commit",
+        "BetaNotes",
+        "Locale",
+        "Arg",
+        "LogsDir",
+        "DownloadsDir",
+        "ReducedMotion",
+        "Announce",
+        "LocaleChanged",
+        "ReducedMotionChanged",
+        "CliCommand",
+        "HostWindowCount",
+        "PluginOptions",
+        "PluginDataDir",
+        "TempDir",
+        "ReadDataFileAsync",
+        "ReadDataBytesAsync",
+        "WriteDataFileAsync",
+        "ListDataDirAsync",
+        "DeleteDataFileAsync",
+        "SetBadge",
+        "BeforeQuit",
+        "HostWindowClosed",
+        "Route",
+        "RouteChanged",
+        "VisibilityChanged"
+      ],
+      "literals": {
+        "Channel": {
+          "strings": [
+            "local",
+            "dev",
+            "beta",
+            "prod"
+          ],
+          "number": false
+        },
+        "Platform": {
+          "strings": [
+            "windows",
+            "macos",
+            "linux",
+            "web"
+          ],
+          "number": false
+        }
+      }
+    },
+    "AudioService": {
+      "members": [
+        "SpeakAsync",
+        "StopSpeaking",
+        "VoicesAsync",
+        "PlayFileAsync",
+        "PlayBytesAsync",
+        "Pause",
+        "Resume",
+        "Stop",
+        "SetVolume",
+        "Position",
+        "Seek",
+        "SetRate",
+        "ListInputDevicesAsync",
+        "StartCaptureAsync"
+      ],
+      "literals": {}
+    },
+    "BrowserService": {
+      "members": [
+        "OpenAsync",
+        "Tabs",
+        "Get",
+        "List",
+        "Active",
+        "Selected",
+        "Focused",
+        "Available",
+        "Engine",
+        "NormalizeUrl",
+        "Prepare",
+        "Changed",
+        "Picked"
+      ],
+      "literals": {}
+    },
+    "CommandSlash": {
+      "members": [
+        "name",
+        "arguments",
+        "after"
+      ],
+      "literals": {}
+    },
+    "CommandSpec": {
+      "members": [
+        "id",
+        "title",
+        "description",
+        "keywords",
+        "group",
+        "order",
+        "section",
+        "bind",
+        "follows",
+        "slash",
+        "hidden",
+        "suggested",
+        "featured",
+        "enabled",
+        "editable",
+        "requiresSession",
+        "run"
+      ],
+      "literals": {
+        "order": {
+          "strings": [],
+          "number": true
+        },
+        "section": {
+          "strings": [
+            "general",
+            "session",
+            "navigation",
+            "model",
+            "terminal",
+            "prompt"
+          ],
+          "number": false
+        }
+      }
+    },
+    "CommandsService": {
+      "members": [
+        "Run",
+        "Keybind"
+      ],
+      "literals": {}
+    },
+    "CommentsService": {
+      "members": [
+        "List",
+        "Add",
+        "Update",
+        "Remove",
+        "Focused",
+        "SetFocused",
+        "Changed"
+      ],
+      "literals": {}
+    },
+    "ComposerService": {
+      "members": [
+        "InsertPill",
+        "Active",
+        "Directory",
+        "Model",
+        "Picker",
+        "PickerChanged",
+        "Text",
+        "SetText",
+        "InsertText",
+        "Focus",
+        "SetModel",
+        "Quotable",
+        "AttachQuote",
+        "TextChanged",
+        "SetGhostText",
+        "ClearGhostText",
+        "Focused",
+        "Composing",
+        "FocusChanged",
+        "SetVariant",
+        "Delivery",
+        "AttachFile",
+        "AttachNote",
+        "UpdateAttachment",
+        "DetachAttachment",
+        "SendAttachment",
+        "IsEmpty",
+        "Agent",
+        "SetAgent",
+        "Selection",
+        "SetSelection",
+        "RevealCaret",
+        "Submitted"
+      ],
+      "literals": {}
+    },
+    "ConsoleService": {
+      "members": [
+        "Log",
+        "Warn",
+        "Error",
+        "Lines",
+        "Clear",
+        "Eval"
+      ],
+      "literals": {}
+    },
+    "ContractsService": {
+      "members": [
+        "Provide",
+        "Use",
+        "Summary",
+        "Register",
+        "List",
+        "RegistryChanged"
+      ],
+      "literals": {}
+    },
+    "DiagnosticsService": {
+      "members": [
+        "Memory",
+        "Metrics",
+        "Plugins",
+        "Get",
+        "Set",
+        "HeapSnapshotAsync",
+        "Perf",
+        "PerfControl",
+        "PerfSummary",
+        "PerfExportAsync"
+      ],
+      "literals": {}
+    },
+    "DialogService": {
+      "members": [
+        "Open",
+        "Close",
+        "IsOpen",
+        "AnyOpen",
+        "ConfirmAsync",
+        "AlertAsync",
+        "PromptAsync",
+        "SelectAsync"
+      ],
+      "literals": {}
+    },
+    "DiffService": {
+      "members": [
+        "Open",
+        "Mode",
+        "SetMode",
+        "Summary",
+        "Files",
+        "FromFiles",
+        "FromPatch",
+        "Changed"
+      ],
+      "literals": {}
+    },
+    "EmbedsService": {
+      "members": [
+        "Available",
+        "CreateAsync",
+        "Navigate",
+        "Reload",
+        "Back",
+        "Forward",
+        "Close",
+        "State",
+        "EvalAsync",
+        "InsertCss",
+        "RemoveCss",
+        "PostMessage",
+        "CaptureAsync",
+        "Changed",
+        "Message"
+      ],
+      "literals": {}
+    },
+    "HttpService": {
+      "members": [
+        "FetchAsync"
+      ],
+      "literals": {}
+    },
+    "I18nService": {
+      "members": [
+        "T",
+        "Has",
+        "Locale",
+        "Direction",
+        "Plural",
+        "Number",
+        "Date",
+        "RelativeTime",
+        "RelativeDay",
+        "List",
+        "Changed"
+      ],
+      "literals": {}
+    },
+    "ImagesService": {
+      "members": [
+        "Load",
+        "LoadWorkspace",
+        "State",
+        "VideoFailed",
+        "FromEncoded",
+        "FromSvg",
+        "FromRgba",
+        "CreateSurface",
+        "UpdateRgba",
+        "UpdateRgbaRect",
+        "UpdateEncodedAsync",
+        "Release"
+      ],
+      "literals": {}
+    },
+    "LayoutService": {
+      "members": [
+        "OpenPanel",
+        "TogglePanel",
+        "ClosePanel",
+        "HidePanel",
+        "PanelState",
+        "SideWidth",
+        "ResizeSide",
+        "SetPanelCompact",
+        "StoredPanels",
+        "ScrollGet",
+        "ScrollSet",
+        "OpenSettings",
+        "NewDraft",
+        "OpenDraft",
+        "OpenProject",
+        "Narrow",
+        "PanelSidebar",
+        "TogglePanelSidebar",
+        "MovePanelSidebar",
+        "OpenDrawerView",
+        "RegionOpen",
+        "RegionFocused",
+        "Focus"
+      ],
+      "literals": {}
+    },
+    "LinksService": {
+      "members": [
+        "Open",
+        "Exists"
+      ],
+      "literals": {}
+    },
+    "McpToolSpec": {
+      "members": [
+        "name",
+        "description",
+        "inputSchema",
+        "call"
+      ],
+      "literals": {}
+    },
+    "MenuService": {
+      "members": [
+        "OpenAsync"
+      ],
+      "literals": {}
+    },
+    "ModelsService": {
+      "members": [
+        "Get",
+        "List",
+        "SetBadges",
+        "SetGoUsage",
+        "Changed"
+      ],
+      "literals": {}
+    },
+    "NotificationsService": {
+      "members": [
+        "Notify"
+      ],
+      "literals": {}
+    },
+    "OfficeService": {
+      "members": [
+        "OpenAsync",
+        "Version",
+        "SetSheet",
+        "Sheet",
+        "Close"
+      ],
+      "literals": {}
+    },
+    "OpenPanelOptions": {
+      "members": [
+        "sessionId",
+        "instance",
+        "background",
+        "transition",
+        "mode",
+        "pane"
+      ],
+      "literals": {
+        "transition": {
+          "strings": [
+            "default",
+            "none"
+          ],
+          "number": false
+        },
+        "mode": {
+          "strings": [
+            "open",
+            "preview",
+            "append",
+            "select"
+          ],
+          "number": false
+        },
+        "pane": {
+          "strings": [
+            "side",
+            "split",
+            "bottom"
+          ],
+          "number": false
+        }
+      }
+    },
+    "PanelSpec": {
+      "members": [
+        "id",
+        "title",
+        "description",
+        "icon",
+        "order",
+        "wide",
+        "width",
+        "transient",
+        "launcher",
+        "first",
+        "fallback",
+        "mobile",
+        "enabled",
+        "pane",
+        "closed",
+        "isWide",
+        "tabTitle",
+        "list",
+        "render",
+        "label",
+        "onClose",
+        "onFocus",
+        "closedTab",
+        "restore"
+      ],
+      "literals": {
+        "order": {
+          "strings": [],
+          "number": true
+        },
+        "width": {
+          "strings": [],
+          "number": true
+        },
+        "pane": {
+          "strings": [
+            "side",
+            "bottom",
+            "dock"
+          ],
+          "number": false
+        }
+      }
+    },
+    "PluginsService": {
+      "members": [
+        "ListAsync",
+        "CheckUpdatesAsync",
+        "UpdateAsync"
+      ],
+      "literals": {}
+    },
+    "PopoverService": {
+      "members": [
+        "Open",
+        "Toggle",
+        "Close",
+        "IsOpen"
+      ],
+      "literals": {}
+    },
+    "PowerService": {
+      "members": [
+        "KeepAwake"
+      ],
+      "literals": {}
+    },
+    "ProcessService": {
+      "members": [
+        "Spawn",
+        "RunAsync"
+      ],
+      "literals": {}
+    },
+    "QrService": {
+      "members": [
+        "Encode"
+      ],
+      "literals": {}
+    },
+    "SecretsService": {
+      "members": [
+        "Available",
+        "GetAsync",
+        "SetAsync",
+        "DeleteAsync"
+      ],
+      "literals": {}
+    },
+    "ServerRequestOptions": {
+      "members": [
+        "server",
+        "directory",
+        "headers",
+        "timeout"
+      ],
+      "literals": {
+        "timeout": {
+          "strings": [],
+          "number": true
+        }
+      }
+    },
+    "ServerService": {
+      "members": [
+        "RequestAsync",
+        "Resource",
+        "Invalidate",
+        "OnEvent",
+        "EncodeUri",
+        "Version",
+        "IsLocal",
+        "IsLive",
+        "CanWrite",
+        "PairAsync",
+        "RpcAsync",
+        "Connected"
+      ],
+      "literals": {}
+    },
+    "ServersService": {
+      "members": [
+        "List",
+        "Current",
+        "Health",
+        "Connect",
+        "Endpoint",
+        "Changed"
+      ],
+      "literals": {}
+    },
+    "SessionPanelMenuItemSpec": {
+      "members": [
+        "id",
+        "title",
+        "order",
+        "icon",
+        "menu",
+        "keybind",
+        "description",
+        "primary",
+        "when",
+        "opened",
+        "detail",
+        "enabled",
+        "hover",
+        "run"
+      ],
+      "literals": {
+        "order": {
+          "strings": [],
+          "number": true
+        },
+        "menu": {
+          "strings": [
+            "session.panel"
+          ],
+          "number": false
+        }
+      }
+    },
+    "SessionsService": {
+      "members": [
+        "Get",
+        "List",
+        "Routed",
+        "Open",
+        "SetOwner",
+        "Changed",
+        "RoutedChanged"
+      ],
+      "literals": {}
+    },
+    "ShadersService": {
+      "members": [
+        "Create",
+        "Load",
+        "Release",
+        "Status",
+        "Uniforms",
+        "SetUniforms",
+        "ReleaseUniforms",
+        "SetWindowShader",
+        "SetWindowFilter"
+      ],
+      "literals": {}
+    },
+    "StoreService": {
+      "members": [
+        "Value",
+        "SessionValue",
+        "Memory"
+      ],
+      "literals": {}
+    },
+    "SystemService": {
+      "members": [
+        "CopyText",
+        "ClipboardImageAsync",
+        "ClipboardTextAsync",
+        "OpenExternal",
+        "Reveal",
+        "Now",
+        "UtcOffset",
+        "FreePort",
+        "RandomId",
+        "OpenPath"
+      ],
+      "literals": {}
+    },
+    "TabsService": {
+      "members": [
+        "List",
+        "Open",
+        "Focus",
+        "Close",
+        "Move",
+        "Changed"
+      ],
+      "literals": {}
+    },
+    "TerminalService": {
+      "members": [
+        "Create",
+        "Attach",
+        "List",
+        "Available",
+        "New",
+        "Toggle",
+        "Select",
+        "OpenAsync"
+      ],
+      "literals": {}
+    },
+    "ThemeService": {
+      "members": [
+        "Current",
+        "IsDark",
+        "Resolve",
+        "Font",
+        "Scheme",
+        "SetScheme",
+        "Changed"
+      ],
+      "literals": {}
+    },
+    "TimelineService": {
+      "members": [
+        "Turns",
+        "ActiveMessage",
+        "ScrollToMessage",
+        "Changed",
+        "ActiveMessageChanged"
+      ],
+      "literals": {}
+    },
+    "ToastService": {
+      "members": [
+        "Show",
+        "Info",
+        "Success",
+        "Error"
+      ],
+      "literals": {}
+    },
+    "UiBadgeProps": {
+      "members": [
+        "key",
+        "w",
+        "h",
+        "minW",
+        "minH",
+        "maxW",
+        "maxH",
+        "grow",
+        "shrink",
+        "pad",
+        "px",
+        "py",
+        "pt",
+        "pr",
+        "pb",
+        "pl",
+        "m",
+        "mx",
+        "my",
+        "mt",
+        "mr",
+        "mb",
+        "ml",
+        "pin",
+        "opacity",
+        "role",
+        "label",
+        "help",
+        "helpSide",
+        "helpOpen",
+        "dir",
+        "cursor",
+        "text",
+        "variant",
+        "icon",
+        "mono",
+        "standard",
+        "highContrast"
+      ],
+      "literals": {
+        "minW": {
+          "strings": [],
+          "number": true
+        },
+        "minH": {
+          "strings": [],
+          "number": true
+        },
+        "maxW": {
+          "strings": [],
+          "number": true
+        },
+        "maxH": {
+          "strings": [],
+          "number": true
+        },
+        "grow": {
+          "strings": [],
+          "number": true
+        },
+        "pad": {
+          "strings": [],
+          "number": true
+        },
+        "px": {
+          "strings": [],
+          "number": true
+        },
+        "py": {
+          "strings": [],
+          "number": true
+        },
+        "pt": {
+          "strings": [],
+          "number": true
+        },
+        "pr": {
+          "strings": [],
+          "number": true
+        },
+        "pb": {
+          "strings": [],
+          "number": true
+        },
+        "pl": {
+          "strings": [],
+          "number": true
+        },
+        "m": {
+          "strings": [],
+          "number": true
+        },
+        "mx": {
+          "strings": [],
+          "number": true
+        },
+        "my": {
+          "strings": [],
+          "number": true
+        },
+        "mt": {
+          "strings": [],
+          "number": true
+        },
+        "mr": {
+          "strings": [],
+          "number": true
+        },
+        "mb": {
+          "strings": [],
+          "number": true
+        },
+        "ml": {
+          "strings": [],
+          "number": true
+        },
+        "opacity": {
+          "strings": [],
+          "number": true
+        },
+        "role": {
+          "strings": [
+            "none",
+            "group",
+            "region",
+            "button",
+            "link",
+            "switch",
+            "checkbox",
+            "radio",
+            "tab",
+            "list",
+            "listitem",
+            "heading",
+            "img",
+            "status",
+            "timer",
+            "alert"
+          ],
+          "number": false
+        },
+        "helpSide": {
+          "strings": [
+            "top",
+            "bottom",
+            "left",
+            "right"
+          ],
+          "number": false
+        },
+        "dir": {
+          "strings": [
+            "ltr",
+            "rtl",
+            "auto"
+          ],
+          "number": false
+        },
+        "cursor": {
+          "strings": [
+            "default",
+            "pointer",
+            "text",
+            "grab",
+            "grabbing",
+            "not-allowed",
+            "move",
+            "col-resize",
+            "row-resize",
+            "ew-resize",
+            "ns-resize",
+            "nwse-resize",
+            "nesw-resize",
+            "crosshair",
+            "cell",
+            "zoom-in",
+            "zoom-out"
+          ],
+          "number": false
+        },
+        "variant": {
+          "strings": [
+            "neutral",
+            "accent",
+            "subtle",
+            "warning",
+            "danger",
+            "success"
+          ],
+          "number": false
+        }
+      }
+    },
+    "UiBoxProps": {
+      "members": [
+        "key",
+        "w",
+        "h",
+        "minW",
+        "minH",
+        "maxW",
+        "maxH",
+        "grow",
+        "shrink",
+        "pad",
+        "px",
+        "py",
+        "pt",
+        "pr",
+        "pb",
+        "pl",
+        "m",
+        "mx",
+        "my",
+        "mt",
+        "mr",
+        "mb",
+        "ml",
+        "pin",
+        "opacity",
+        "role",
+        "label",
+        "help",
+        "helpSide",
+        "helpOpen",
+        "dir",
+        "cursor",
+        "gap",
+        "align",
+        "justify",
+        "center",
+        "wrap",
+        "cols",
+        "aspect",
+        "fill",
+        "gradient",
+        "angle",
+        "radial",
+        "cx",
+        "cy",
+        "hover",
+        "press",
+        "selected",
+        "border",
+        "borderWidth",
+        "outline",
+        "outlineWidth",
+        "radius",
+        "corners",
+        "shadow",
+        "raise",
+        "clip",
+        "scrollY",
+        "scrollX",
+        "stickBottom",
+        "dragAxis",
+        "focusable",
+        "disabled",
+        "onPress",
+        "menuTrigger",
+        "onMiddlePress",
+        "onHover",
+        "onScroll",
+        "onDrag",
+        "onLink",
+        "hoverTransition",
+        "hoverGroup",
+        "hoverGroupColor",
+        "revealOnHover",
+        "scale",
+        "rotate",
+        "origin",
+        "offset",
+        "pressScale",
+        "pressOffset",
+        "bounce",
+        "loop",
+        "enter",
+        "exit",
+        "layout",
+        "matched",
+        "matchedCrop",
+        "color"
+      ],
+      "literals": {
+        "minW": {
+          "strings": [],
+          "number": true
+        },
+        "minH": {
+          "strings": [],
+          "number": true
+        },
+        "maxW": {
+          "strings": [],
+          "number": true
+        },
+        "maxH": {
+          "strings": [],
+          "number": true
+        },
+        "grow": {
+          "strings": [],
+          "number": true
+        },
+        "pad": {
+          "strings": [],
+          "number": true
+        },
+        "px": {
+          "strings": [],
+          "number": true
+        },
+        "py": {
+          "strings": [],
+          "number": true
+        },
+        "pt": {
+          "strings": [],
+          "number": true
+        },
+        "pr": {
+          "strings": [],
+          "number": true
+        },
+        "pb": {
+          "strings": [],
+          "number": true
+        },
+        "pl": {
+          "strings": [],
+          "number": true
+        },
+        "m": {
+          "strings": [],
+          "number": true
+        },
+        "mx": {
+          "strings": [],
+          "number": true
+        },
+        "my": {
+          "strings": [],
+          "number": true
+        },
+        "mt": {
+          "strings": [],
+          "number": true
+        },
+        "mr": {
+          "strings": [],
+          "number": true
+        },
+        "mb": {
+          "strings": [],
+          "number": true
+        },
+        "ml": {
+          "strings": [],
+          "number": true
+        },
+        "opacity": {
+          "strings": [],
+          "number": true
+        },
+        "role": {
+          "strings": [
+            "none",
+            "group",
+            "region",
+            "button",
+            "link",
+            "switch",
+            "checkbox",
+            "radio",
+            "tab",
+            "list",
+            "listitem",
+            "heading",
+            "img",
+            "status",
+            "timer",
+            "alert"
+          ],
+          "number": false
+        },
+        "helpSide": {
+          "strings": [
+            "top",
+            "bottom",
+            "left",
+            "right"
+          ],
+          "number": false
+        },
+        "dir": {
+          "strings": [
+            "ltr",
+            "rtl",
+            "auto"
+          ],
+          "number": false
+        },
+        "cursor": {
+          "strings": [
+            "default",
+            "pointer",
+            "text",
+            "grab",
+            "grabbing",
+            "not-allowed",
+            "move",
+            "col-resize",
+            "row-resize",
+            "ew-resize",
+            "ns-resize",
+            "nwse-resize",
+            "nesw-resize",
+            "crosshair",
+            "cell",
+            "zoom-in",
+            "zoom-out"
+          ],
+          "number": false
+        },
+        "gap": {
+          "strings": [],
+          "number": true
+        },
+        "align": {
+          "strings": [
+            "start",
+            "center",
+            "end",
+            "stretch"
+          ],
+          "number": false
+        },
+        "justify": {
+          "strings": [
+            "start",
+            "center",
+            "end",
+            "between"
+          ],
+          "number": false
+        },
+        "cols": {
+          "strings": [],
+          "number": true
+        },
+        "aspect": {
+          "strings": [],
+          "number": true
+        },
+        "angle": {
+          "strings": [],
+          "number": true
+        },
+        "radial": {
+          "strings": [],
+          "number": true
+        },
+        "cx": {
+          "strings": [],
+          "number": true
+        },
+        "cy": {
+          "strings": [],
+          "number": true
+        },
+        "borderWidth": {
+          "strings": [],
+          "number": true
+        },
+        "outlineWidth": {
+          "strings": [],
+          "number": true
+        },
+        "radius": {
+          "strings": [],
+          "number": true
+        },
+        "shadow": {
+          "strings": [
+            "raised",
+            "floating",
+            "overlay"
+          ],
+          "number": false
+        },
+        "dragAxis": {
+          "strings": [
+            "x",
+            "y"
+          ],
+          "number": false
+        },
+        "scale": {
+          "strings": [],
+          "number": true
+        },
+        "rotate": {
+          "strings": [],
+          "number": true
+        },
+        "pressScale": {
+          "strings": [],
+          "number": true
+        }
+      }
+    },
+    "UiButtonProps": {
+      "members": [
+        "key",
+        "w",
+        "h",
+        "minW",
+        "minH",
+        "maxW",
+        "maxH",
+        "grow",
+        "shrink",
+        "pad",
+        "px",
+        "py",
+        "pt",
+        "pr",
+        "pb",
+        "pl",
+        "m",
+        "mx",
+        "my",
+        "mt",
+        "mr",
+        "mb",
+        "ml",
+        "pin",
+        "opacity",
+        "role",
+        "label",
+        "help",
+        "helpSide",
+        "helpOpen",
+        "dir",
+        "cursor",
+        "text",
+        "icon",
+        "variant",
+        "size",
+        "disabled",
+        "loading",
+        "pressed",
+        "onPress",
+        "menuTrigger",
+        "autofocus",
+        "focusReturn"
+      ],
+      "literals": {
+        "minW": {
+          "strings": [],
+          "number": true
+        },
+        "minH": {
+          "strings": [],
+          "number": true
+        },
+        "maxW": {
+          "strings": [],
+          "number": true
+        },
+        "maxH": {
+          "strings": [],
+          "number": true
+        },
+        "grow": {
+          "strings": [],
+          "number": true
+        },
+        "pad": {
+          "strings": [],
+          "number": true
+        },
+        "px": {
+          "strings": [],
+          "number": true
+        },
+        "py": {
+          "strings": [],
+          "number": true
+        },
+        "pt": {
+          "strings": [],
+          "number": true
+        },
+        "pr": {
+          "strings": [],
+          "number": true
+        },
+        "pb": {
+          "strings": [],
+          "number": true
+        },
+        "pl": {
+          "strings": [],
+          "number": true
+        },
+        "m": {
+          "strings": [],
+          "number": true
+        },
+        "mx": {
+          "strings": [],
+          "number": true
+        },
+        "my": {
+          "strings": [],
+          "number": true
+        },
+        "mt": {
+          "strings": [],
+          "number": true
+        },
+        "mr": {
+          "strings": [],
+          "number": true
+        },
+        "mb": {
+          "strings": [],
+          "number": true
+        },
+        "ml": {
+          "strings": [],
+          "number": true
+        },
+        "opacity": {
+          "strings": [],
+          "number": true
+        },
+        "role": {
+          "strings": [
+            "none",
+            "group",
+            "region",
+            "button",
+            "link",
+            "switch",
+            "checkbox",
+            "radio",
+            "tab",
+            "list",
+            "listitem",
+            "heading",
+            "img",
+            "status",
+            "timer",
+            "alert"
+          ],
+          "number": false
+        },
+        "helpSide": {
+          "strings": [
+            "top",
+            "bottom",
+            "left",
+            "right"
+          ],
+          "number": false
+        },
+        "dir": {
+          "strings": [
+            "ltr",
+            "rtl",
+            "auto"
+          ],
+          "number": false
+        },
+        "cursor": {
+          "strings": [
+            "default",
+            "pointer",
+            "text",
+            "grab",
+            "grabbing",
+            "not-allowed",
+            "move",
+            "col-resize",
+            "row-resize",
+            "ew-resize",
+            "ns-resize",
+            "nwse-resize",
+            "nesw-resize",
+            "crosshair",
+            "cell",
+            "zoom-in",
+            "zoom-out"
+          ],
+          "number": false
+        },
+        "variant": {
+          "strings": [
+            "neutral",
+            "contrast",
+            "primary",
+            "ghost",
+            "ghost-muted",
+            "outline",
+            "danger",
+            "submit"
+          ],
+          "number": false
+        },
+        "size": {
+          "strings": [
+            "small",
+            "normal",
+            "large"
+          ],
+          "number": false
+        }
+      }
+    },
+    "UiDividerProps": {
+      "members": [
+        "key",
+        "w",
+        "h",
+        "minW",
+        "minH",
+        "maxW",
+        "maxH",
+        "grow",
+        "shrink",
+        "pad",
+        "px",
+        "py",
+        "pt",
+        "pr",
+        "pb",
+        "pl",
+        "m",
+        "mx",
+        "my",
+        "mt",
+        "mr",
+        "mb",
+        "ml",
+        "pin",
+        "opacity",
+        "role",
+        "label",
+        "help",
+        "helpSide",
+        "helpOpen",
+        "dir",
+        "cursor",
+        "vertical",
+        "color"
+      ],
+      "literals": {
+        "minW": {
+          "strings": [],
+          "number": true
+        },
+        "minH": {
+          "strings": [],
+          "number": true
+        },
+        "maxW": {
+          "strings": [],
+          "number": true
+        },
+        "maxH": {
+          "strings": [],
+          "number": true
+        },
+        "grow": {
+          "strings": [],
+          "number": true
+        },
+        "pad": {
+          "strings": [],
+          "number": true
+        },
+        "px": {
+          "strings": [],
+          "number": true
+        },
+        "py": {
+          "strings": [],
+          "number": true
+        },
+        "pt": {
+          "strings": [],
+          "number": true
+        },
+        "pr": {
+          "strings": [],
+          "number": true
+        },
+        "pb": {
+          "strings": [],
+          "number": true
+        },
+        "pl": {
+          "strings": [],
+          "number": true
+        },
+        "m": {
+          "strings": [],
+          "number": true
+        },
+        "mx": {
+          "strings": [],
+          "number": true
+        },
+        "my": {
+          "strings": [],
+          "number": true
+        },
+        "mt": {
+          "strings": [],
+          "number": true
+        },
+        "mr": {
+          "strings": [],
+          "number": true
+        },
+        "mb": {
+          "strings": [],
+          "number": true
+        },
+        "ml": {
+          "strings": [],
+          "number": true
+        },
+        "opacity": {
+          "strings": [],
+          "number": true
+        },
+        "role": {
+          "strings": [
+            "none",
+            "group",
+            "region",
+            "button",
+            "link",
+            "switch",
+            "checkbox",
+            "radio",
+            "tab",
+            "list",
+            "listitem",
+            "heading",
+            "img",
+            "status",
+            "timer",
+            "alert"
+          ],
+          "number": false
+        },
+        "helpSide": {
+          "strings": [
+            "top",
+            "bottom",
+            "left",
+            "right"
+          ],
+          "number": false
+        },
+        "dir": {
+          "strings": [
+            "ltr",
+            "rtl",
+            "auto"
+          ],
+          "number": false
+        },
+        "cursor": {
+          "strings": [
+            "default",
+            "pointer",
+            "text",
+            "grab",
+            "grabbing",
+            "not-allowed",
+            "move",
+            "col-resize",
+            "row-resize",
+            "ew-resize",
+            "ns-resize",
+            "nwse-resize",
+            "nesw-resize",
+            "crosshair",
+            "cell",
+            "zoom-in",
+            "zoom-out"
+          ],
+          "number": false
+        }
+      }
+    },
+    "UiFrameProps": {
+      "members": [
+        "key",
+        "w",
+        "h",
+        "minW",
+        "minH",
+        "maxW",
+        "maxH",
+        "grow",
+        "shrink",
+        "pad",
+        "px",
+        "py",
+        "pt",
+        "pr",
+        "pb",
+        "pl",
+        "m",
+        "mx",
+        "my",
+        "mt",
+        "mr",
+        "mb",
+        "ml",
+        "pin",
+        "opacity",
+        "role",
+        "label",
+        "help",
+        "helpSide",
+        "helpOpen",
+        "dir",
+        "cursor",
+        "gap",
+        "align",
+        "justify",
+        "center",
+        "wrap",
+        "cols",
+        "aspect",
+        "fill",
+        "gradient",
+        "angle",
+        "radial",
+        "cx",
+        "cy",
+        "hover",
+        "press",
+        "selected",
+        "border",
+        "borderWidth",
+        "outline",
+        "outlineWidth",
+        "radius",
+        "corners",
+        "shadow",
+        "raise",
+        "clip",
+        "scrollY",
+        "scrollX",
+        "stickBottom",
+        "dragAxis",
+        "focusable",
+        "disabled",
+        "onPress",
+        "menuTrigger",
+        "onMiddlePress",
+        "onHover",
+        "onScroll",
+        "onDrag",
+        "onLink",
+        "hoverTransition",
+        "hoverGroup",
+        "hoverGroupColor",
+        "revealOnHover",
+        "scale",
+        "rotate",
+        "origin",
+        "offset",
+        "pressScale",
+        "pressOffset",
+        "bounce",
+        "loop",
+        "enter",
+        "exit",
+        "layout",
+        "matched",
+        "matchedCrop",
+        "color",
+        "direction",
+        "borderSides",
+        "focusReturn",
+        "focusGroup",
+        "keys",
+        "onKey",
+        "onContextMenu",
+        "stickyTop",
+        "onFileDrop"
+      ],
+      "literals": {
+        "minW": {
+          "strings": [],
+          "number": true
+        },
+        "minH": {
+          "strings": [],
+          "number": true
+        },
+        "maxW": {
+          "strings": [],
+          "number": true
+        },
+        "maxH": {
+          "strings": [],
+          "number": true
+        },
+        "grow": {
+          "strings": [],
+          "number": true
+        },
+        "pad": {
+          "strings": [],
+          "number": true
+        },
+        "px": {
+          "strings": [],
+          "number": true
+        },
+        "py": {
+          "strings": [],
+          "number": true
+        },
+        "pt": {
+          "strings": [],
+          "number": true
+        },
+        "pr": {
+          "strings": [],
+          "number": true
+        },
+        "pb": {
+          "strings": [],
+          "number": true
+        },
+        "pl": {
+          "strings": [],
+          "number": true
+        },
+        "m": {
+          "strings": [],
+          "number": true
+        },
+        "mx": {
+          "strings": [],
+          "number": true
+        },
+        "my": {
+          "strings": [],
+          "number": true
+        },
+        "mt": {
+          "strings": [],
+          "number": true
+        },
+        "mr": {
+          "strings": [],
+          "number": true
+        },
+        "mb": {
+          "strings": [],
+          "number": true
+        },
+        "ml": {
+          "strings": [],
+          "number": true
+        },
+        "opacity": {
+          "strings": [],
+          "number": true
+        },
+        "role": {
+          "strings": [
+            "none",
+            "group",
+            "region",
+            "button",
+            "link",
+            "switch",
+            "checkbox",
+            "radio",
+            "tab",
+            "list",
+            "listitem",
+            "heading",
+            "img",
+            "status",
+            "timer",
+            "alert"
+          ],
+          "number": false
+        },
+        "helpSide": {
+          "strings": [
+            "top",
+            "bottom",
+            "left",
+            "right"
+          ],
+          "number": false
+        },
+        "dir": {
+          "strings": [
+            "ltr",
+            "rtl",
+            "auto"
+          ],
+          "number": false
+        },
+        "cursor": {
+          "strings": [
+            "default",
+            "pointer",
+            "text",
+            "grab",
+            "grabbing",
+            "not-allowed",
+            "move",
+            "col-resize",
+            "row-resize",
+            "ew-resize",
+            "ns-resize",
+            "nwse-resize",
+            "nesw-resize",
+            "crosshair",
+            "cell",
+            "zoom-in",
+            "zoom-out"
+          ],
+          "number": false
+        },
+        "gap": {
+          "strings": [],
+          "number": true
+        },
+        "align": {
+          "strings": [
+            "start",
+            "center",
+            "end",
+            "stretch"
+          ],
+          "number": false
+        },
+        "justify": {
+          "strings": [
+            "start",
+            "center",
+            "end",
+            "between"
+          ],
+          "number": false
+        },
+        "cols": {
+          "strings": [],
+          "number": true
+        },
+        "aspect": {
+          "strings": [],
+          "number": true
+        },
+        "angle": {
+          "strings": [],
+          "number": true
+        },
+        "radial": {
+          "strings": [],
+          "number": true
+        },
+        "cx": {
+          "strings": [],
+          "number": true
+        },
+        "cy": {
+          "strings": [],
+          "number": true
+        },
+        "borderWidth": {
+          "strings": [],
+          "number": true
+        },
+        "outlineWidth": {
+          "strings": [],
+          "number": true
+        },
+        "radius": {
+          "strings": [],
+          "number": true
+        },
+        "shadow": {
+          "strings": [
+            "raised",
+            "floating",
+            "overlay"
+          ],
+          "number": false
+        },
+        "dragAxis": {
+          "strings": [
+            "x",
+            "y"
+          ],
+          "number": false
+        },
+        "scale": {
+          "strings": [],
+          "number": true
+        },
+        "rotate": {
+          "strings": [],
+          "number": true
+        },
+        "pressScale": {
+          "strings": [],
+          "number": true
+        },
+        "direction": {
+          "strings": [
+            "col",
+            "row",
+            "box"
+          ],
+          "number": false
+        },
+        "stickyTop": {
+          "strings": [],
+          "number": true
+        }
+      }
+    },
+    "UiTextProps": {
+      "members": [
+        "key",
+        "w",
+        "h",
+        "minW",
+        "minH",
+        "maxW",
+        "maxH",
+        "grow",
+        "shrink",
+        "pad",
+        "px",
+        "py",
+        "pt",
+        "pr",
+        "pb",
+        "pl",
+        "m",
+        "mx",
+        "my",
+        "mt",
+        "mr",
+        "mb",
+        "ml",
+        "pin",
+        "opacity",
+        "role",
+        "label",
+        "help",
+        "helpSide",
+        "helpOpen",
+        "dir",
+        "cursor",
+        "size",
+        "weight",
+        "lineHeight",
+        "tracking",
+        "color",
+        "mono",
+        "tabular",
+        "wrap",
+        "noWrap",
+        "truncate",
+        "fadeOut",
+        "selectable",
+        "textAlign",
+        "maxLines",
+        "onLink",
+        "hoverGroupColor",
+        "revealOnHover"
+      ],
+      "literals": {
+        "minW": {
+          "strings": [],
+          "number": true
+        },
+        "minH": {
+          "strings": [],
+          "number": true
+        },
+        "maxW": {
+          "strings": [],
+          "number": true
+        },
+        "maxH": {
+          "strings": [],
+          "number": true
+        },
+        "grow": {
+          "strings": [],
+          "number": true
+        },
+        "pad": {
+          "strings": [],
+          "number": true
+        },
+        "px": {
+          "strings": [],
+          "number": true
+        },
+        "py": {
+          "strings": [],
+          "number": true
+        },
+        "pt": {
+          "strings": [],
+          "number": true
+        },
+        "pr": {
+          "strings": [],
+          "number": true
+        },
+        "pb": {
+          "strings": [],
+          "number": true
+        },
+        "pl": {
+          "strings": [],
+          "number": true
+        },
+        "m": {
+          "strings": [],
+          "number": true
+        },
+        "mx": {
+          "strings": [],
+          "number": true
+        },
+        "my": {
+          "strings": [],
+          "number": true
+        },
+        "mt": {
+          "strings": [],
+          "number": true
+        },
+        "mr": {
+          "strings": [],
+          "number": true
+        },
+        "mb": {
+          "strings": [],
+          "number": true
+        },
+        "ml": {
+          "strings": [],
+          "number": true
+        },
+        "opacity": {
+          "strings": [],
+          "number": true
+        },
+        "role": {
+          "strings": [
+            "none",
+            "group",
+            "region",
+            "button",
+            "link",
+            "switch",
+            "checkbox",
+            "radio",
+            "tab",
+            "list",
+            "listitem",
+            "heading",
+            "img",
+            "status",
+            "timer",
+            "alert"
+          ],
+          "number": false
+        },
+        "helpSide": {
+          "strings": [
+            "top",
+            "bottom",
+            "left",
+            "right"
+          ],
+          "number": false
+        },
+        "dir": {
+          "strings": [
+            "ltr",
+            "rtl",
+            "auto"
+          ],
+          "number": false
+        },
+        "cursor": {
+          "strings": [
+            "default",
+            "pointer",
+            "text",
+            "grab",
+            "grabbing",
+            "not-allowed",
+            "move",
+            "col-resize",
+            "row-resize",
+            "ew-resize",
+            "ns-resize",
+            "nwse-resize",
+            "nesw-resize",
+            "crosshair",
+            "cell",
+            "zoom-in",
+            "zoom-out"
+          ],
+          "number": false
+        },
+        "size": {
+          "strings": [],
+          "number": true
+        },
+        "weight": {
+          "strings": [
+            "regular",
+            "medium",
+            "semibold",
+            "bold"
+          ],
+          "number": true
+        },
+        "lineHeight": {
+          "strings": [],
+          "number": true
+        },
+        "tracking": {
+          "strings": [],
+          "number": true
+        },
+        "textAlign": {
+          "strings": [
+            "start",
+            "center",
+            "end"
+          ],
+          "number": false
+        },
+        "maxLines": {
+          "strings": [],
+          "number": true
+        }
+      }
+    },
+    "UpdaterService": {
+      "members": [
+        "State",
+        "CheckAsync",
+        "InstallAsync",
+        "StateChanged"
+      ],
+      "literals": {}
+    },
+    "VideoService": {
+      "members": [
+        "Open",
+        "Play",
+        "Pause",
+        "Seek",
+        "SetRate",
+        "SetMuted",
+        "SetVolume",
+        "SetLoop",
+        "State",
+        "Release",
+        "Changed"
+      ],
+      "literals": {}
+    },
+    "WebSocketService": {
+      "members": [
+        "Connect"
+      ],
+      "literals": {}
+    },
+    "WindowContext": {
+      "members": [
+        "id",
+        "half",
+        "contract",
+        "options",
+        "CreateSignal",
+        "CreateEditor",
+        "BindHotState",
+        "services",
+        "GetService",
+        "AddCommand",
+        "AddPanel",
+        "AddSetting",
+        "AddSettingsPage",
+        "AddMenuItem",
+        "AddLinkHandler",
+        "AddTitlebarItem",
+        "AddComposerPill",
+        "AddCodeBlock",
+        "AddCodeBlockAction",
+        "AddSlot",
+        "AddTheme",
+        "AddFileViewer",
+        "AddServerSource",
+        "AddDialog",
+        "AddPopover",
+        "AddMcpTool",
+        "AddWindow",
+        "AddMentionProvider",
+        "Disposing",
+        "FocusChanged"
+      ],
+      "literals": {
+        "half": {
+          "strings": [
+            "window",
+            "app"
+          ],
+          "number": false
+        }
+      }
+    },
+    "WindowsService": {
+      "members": [
+        "Open",
+        "Close",
+        "IsOpen",
+        "SetTitle",
+        "SetAlwaysOnTop",
+        "Focus",
+        "List",
+        "Displays",
+        "ParentBounds",
+        "Changed"
+      ],
+      "literals": {}
+    },
+    "WorkspaceService": {
+      "members": [
+        "ReadFileAsync",
+        "SaveDownloadAsync",
+        "OpenDocument",
+        "OpenTree",
+        "OpenInApps",
+        "OpenIn",
+        "Relative",
+        "OpenFile",
+        "WriteFileAsync",
+        "ListDirAsync",
+        "StatAsync",
+        "SearchFilesAsync",
+        "PickFileAsync",
+        "PickDirectoryAsync",
+        "WatchPath",
+        "CreateDirAsync",
+        "DeleteFileAsync",
+        "RenameFileAsync",
+        "ReadBytesAsync",
+        "SaveFileAsAsync",
+        "FileChanged",
+        "Removed"
+      ],
+      "literals": {}
+    }
+  },
+  "manifest": {
+    "enums": {
+      "StoreScope": {
+        "strings": [
+          "global",
+          "session"
+        ],
+        "number": false
+      },
+      "Capability": {
+        "strings": [
+          "process",
+          "network",
+          "workspace-write",
+          "terminal",
+          "server-write",
+          "servers",
+          "secrets",
+          "embeds",
+          "windows",
+          "microphone",
+          "clipboard-read",
+          "power",
+          "server-rpc",
+          "shaders"
+        ],
+        "number": false
+      },
+      "Platform": {
+        "strings": [
+          "windows",
+          "macos",
+          "linux",
+          "web"
+        ],
+        "number": false
+      },
+      "Channel": {
+        "strings": [
+          "local",
+          "dev",
+          "beta",
+          "prod"
+        ],
+        "number": false
+      }
+    }
+  }
+}

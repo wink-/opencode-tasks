@@ -1,0 +1,15 @@
+# eval/evaluate.sh on branch feat/tasks-panel, at the tree this log is committed with, 2026-12-23T20:54:54Z
+# OpenCode Desktop declarations v2.6.7 (contract 1.23); Version 5.7.3; Node v26.13.0; shellcheck 0.12.0
+== scripts/test.sh (the four suites, and the type-check)
+contract tests passed (OpenCode plugin contract 1.23 (https://github.com/anomalyco/opencode @ v2.6.7))
+package tests passed (plugin.toml opencode-tasks@0.1.0, contract 1.22, satisfies tests/contracts/plugin.schema.v2.6.7.json)
+model tests passed
+gui harness tests passed (OpenCode plugin contract 1.23 (https://github.com/anomalyco/opencode @ v2.6.7))
+type-checking gui/*.js against /tmp/opencode/w1-opencode-tasks/opencode-2.6.7.d.ts (contract 1.23; plugin targets 1.22)
+typecheck passed
+PASS: scripts/test.sh (the four suites, and the type-check)
+== scripts are executable
+PASS: scripts are executable
+== shellcheck scripts/test.sh scripts/lab.sh
+PASS: shellcheck scripts/test.sh scripts/lab.sh
+PASS: objective evaluation
