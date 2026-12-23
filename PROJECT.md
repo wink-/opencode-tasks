@@ -4,7 +4,7 @@ title: "opencode-tasks"
 description: "Tasks panel for OpenCode Desktop: an agent-submitted task list that requires explicit click acceptance in the session side panel"
 tags: [project]
 x-lab-owner: "Oracle"
-x-lab-stage: idea
+x-lab-stage: lab
 x-lab-target: "opencode-plugin"
 x-lab-victory: "Describe what must be true to call this project conquered"
 x-lab-created: "2026-12-23T20:19:31Z"
