@@ -389,6 +389,104 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.equal(state(first, "ses_1").items.some((i) => i.id === "remote-task"), false)
 }
 
+// --- a lost answer: the batch is kept, and what was decided since waits for the next one ----------------------
+{
+  const before = requests.length
+  tool("tasks_request").call({ items: [{ id: "la", title: "Lost A" }, { id: "lb", title: "Later B" }] }, as("ses_1"))
+  respond = () => { throw new Error("socket closed") }
+  button(render(first, "ses_1"), "tasks-la-accept").props.onPress()
+  assert.equal(requests.length, before, "one task is still pending: nothing goes by itself")
+  button(render(first, "ses_1"), "tasks-send").props.onPress()
+  await settled()
+  assert.equal(requests.length, before + 1)
+  const sent = requests.at(-1)[2]
+  assert.equal(sent.text, "Tasks decisions: Accepted: la Lost A.")
+  // The batch is written down before anything leaves, with its id and its message.
+  assert.deepEqual([state(first, "ses_1").outbox.id, state(first, "ses_1").outbox.text], [sent.id, sent.text])
+  // An identical request before the retry, a moment later, touches the tasks, not the batch, and
+  // not the time of the decision the batch carries.
+  clock = clock + 1000
+  const decidedAt = state(first, "ses_1").items.find((i) => i.id === "la").decidedAt
+  tool("tasks_request").call({ items: [{ id: "la", title: "Lost A" }] }, as("ses_1"))
+  assert.deepEqual([state(first, "ses_1").outbox.id, state(first, "ses_1").outbox.text], [sent.id, sent.text])
+  assert.equal(state(first, "ses_1").items.find((i) => i.id === "la").decidedAt, decidedAt)
+  assert.equal(state(first, "ses_1").items.find((i) => i.id === "la").updatedAt, clock, "the call updated the task all the same")
+  let tree = render(first, "ses_1")
+  assert.deepEqual(buttons(tree), ["Accept", "Reject", "Retry sending 1 decision"], "the footer counts the batch that will be sent")
+  // The last pending task is decided while that batch is outstanding: the retry carries the same
+  // message under the same id, without the new decision, and the new decision follows in its own.
+  button(tree, "tasks-lb-reject").props.onPress()
+  await settled()
+  respond = () => ({ ok: true, status: 200, json: {} })
+  button(render(first, "ses_1"), "tasks-send").props.onPress()
+  await settled()
+  assert.deepEqual([requests.at(-2)[2].id, requests.at(-2)[2].text], [sent.id, sent.text], "the retry is the same message, so the server can answer it with a Conflict")
+  assert.match(requests.at(-1)[2].text, /^Tasks decisions: Rejected: lb Later B\.$/)
+  assert.notEqual(requests.at(-1)[2].id, sent.id, "the later decision is its own message")
+  assert.deepEqual(state(first, "ses_1").items.filter((i) => ["la", "lb"].includes(i.id)).map((i) => [i.id, i.sent]), [["la", true], ["lb", true]])
+  assert.equal(state(first, "ses_1").outbox, null)
+  assert.equal(button(render(first, "ses_1"), "tasks-send"), undefined)
+  // Four messages in all: the one that was lost, its failed automatic retry, the retry that got
+  // through, and the later decision. The first decision was never sent under a second id.
+  assert.deepEqual(
+    requests.slice(before).map((r) => [r[2].id === sent.id ? "first id" : "another id", r[2].text]),
+    [
+      ["first id", "Tasks decisions: Accepted: la Lost A."],
+      ["first id", "Tasks decisions: Accepted: la Lost A."],
+      ["first id", "Tasks decisions: Accepted: la Lost A."],
+      ["another id", "Tasks decisions: Rejected: lb Later B."],
+    ],
+  )
+}
+
+// --- a task cleared and made anew under the same id while its decision is in flight ----------------------------
+{
+  const before = requests.length
+  tool("tasks_request").call({ items: [{ id: "same", title: "Old same" }] }, as("ses_1"))
+  const gate = deferred()
+  respond = () => gate.promise
+  button(render(first, "ses_1"), "tasks-same-accept").props.onPress()
+  await flush()
+  assert.equal(requests.length, before + 1)
+  const oldId = requests.at(-1)[2].id
+  assert.match(requests.at(-1)[2].text, /^Tasks decisions: Accepted: same Old same\.$/)
+  tool("tasks_clear").call({}, as("ses_1"))
+  tool("tasks_request").call({ items: [{ id: "same", title: "New same" }] }, as("ses_1"))
+  button(render(first, "ses_1"), "tasks-same-reject").props.onPress()
+  await flush()
+  assert.equal(requests.length, before + 1, "nothing new while the first is in flight")
+  gate.resolve({ ok: true, status: 200, json: {} })
+  await settled()
+  respond = () => ({ ok: true, status: 200, json: {} })
+  // The answer to the old acceptance does not mark the new task's rejection sent: that goes out next.
+  assert.equal(requests.length, before + 2)
+  assert.match(requests.at(-1)[2].text, /^Tasks decisions: Rejected: same New same\.$/)
+  assert.notEqual(requests.at(-1)[2].id, oldId)
+  assert.deepEqual(state(first, "ses_1").items.map((i) => [i.id, i.status, i.sent]), [["same", "rejected", true]])
+}
+
+// --- a restart with a batch outstanding: the same message, under the same id --------------------------------
+{
+  const before = requests.length
+  tool("tasks_request").call({ items: [{ id: "rb", title: "Restart B" }] }, as("ses_1"))
+  respond = () => { throw new Error("socket closed") }
+  button(render(first, "ses_1"), "tasks-rb-accept").props.onPress()
+  await settled()
+  assert.equal(requests.length, before + 1)
+  const outstanding = state(first, "ses_1").outbox
+  assert.ok(outstanding, "the batch is in the store, not only in the window")
+  const second = createContext()
+  entry.__setup(second.ctx)
+  respond = () => ({ ok: true, status: 200, json: {} })
+  let tree = render(second, "ses_1")
+  assert.deepEqual(buttons(tree), ["Send 1 decision"], "the new window offers the batch that did not get through, under a plain Send: it did not see the failure")
+  button(tree, "tasks-send").props.onPress()
+  await settled()
+  assert.deepEqual([requests.at(-1)[2].id, requests.at(-1)[2].text], [outstanding.id, outstanding.text])
+  assert.equal(state(second, "ses_1").items.find((i) => i.id === "rb").sent, true)
+  assert.equal(state(second, "ses_1").outbox, null)
+}
+
 // --- the other two tools ----------------------------------------------------------------------------------
 {
   const status = tool("tasks_status").call({}, as("ses_2"))
@@ -447,7 +545,8 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   const second = createContext()
   entry.__setup(second.ctx)
   assert.equal(second.panels[0].tabTitle("ses_1"), "Tasks", "nothing pending in that session by now")
-  assert.deepEqual(texts(render(second, "ses_1")).slice(0, 1), ["Fix the login"])
+  assert.deepEqual(texts(render(second, "ses_1")), texts(render(first, "ses_1")), "the new window draws what the first one does")
+  assert.ok(texts(render(second, "ses_1")).includes("New same"))
   const request = second.tools.find((t) => t.name === "tasks_request").call({ items: [{ id: "again", title: "Again" }] }, as("ses_1"))
   assert.equal(request.added.length, 1)
 }

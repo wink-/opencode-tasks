@@ -38,9 +38,14 @@ project-specific instructions for **opencode-tasks**.
   re-verifying.
 - Keep the scripts to syntax the built-in plugins use: the Psychoscript VM may lack `BigInt`,
   `Math.imul` and the like. Use `Server.EncodeUri`, not `encodeURIComponent`.
-- A decision is sent with `delivery: "queue"` and a message id that is stable for its batch
-  (`model.messageId`). Keep both: the first keeps the agent's work from being cut into, the second
-  keeps a retry from sending twice. A Conflict (409) means the message is already on record.
+- A decision is sent with `delivery: "queue"`. Keep that: it stops the send from cutting into the
+  agent's work.
+- A batch of decisions is made once (`model.buildBatch`), written to the store before it leaves
+  (the `outbox`), and kept until the server acknowledges it (`model.acknowledge`). A retry resends
+  that message under that id; a decision made since is the next batch, never folded in. Do not
+  derive the id from the tasks' timestamps, and do not match an acknowledgement by id alone: the
+  first lets a retry get a second id, the second marks sent a task that was made anew under an old
+  id. A Conflict (409) means the message is already on record.
 - The panel is offered once in the side-panel picker, through its `session.panel` menu item, and
   registers with `launcher: false`. The host lists launcher panels and menu items side by side
   without merging them; `launcher: true` would list Tasks twice.

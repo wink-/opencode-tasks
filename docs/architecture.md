@@ -35,16 +35,22 @@ user ──Accept / Reject──▶ gui/panel.js ──▶ decide() ──▶ Se
 
 # Interfaces and data flow
 
-- **Storage.** One value per session, `Store.SessionValue("tasks", { items: [] })`, declared in
-  the manifest. An item is plain JSON: `{ id, title, detail?, status, sent, createdAt, updatedAt }`.
-  The store is kept by Desktop; nothing is written to the server until a decision is sent.
+- **Storage.** One value per session, `Store.SessionValue("tasks", { items: [], outbox: null })`,
+  declared in the manifest. An item is plain JSON:
+  `{ id, title, detail?, status, sent, createdAt, updatedAt, decidedAt? }`. The `outbox` is the
+  batch of decisions on its way to the server and not yet acknowledged: its message, its id, and
+  the decision each of its tasks had when it was sent. The store is kept by Desktop; nothing is
+  written to the server until a decision is sent.
 - **Tools.** `tasks_request`, `tasks_status` and `tasks_clear` run on the client `rune` MCP
   server. Their session is `context.targetSessionId || context.sessionId`: a subagent's call lands
   in the session it works for. See [tools](tools.md).
-- **Decisions.** A click changes the store. When the last pending item is decided, the plugin posts
-  one prompt to the session: `{ id, text, delivery: "queue" }`. The id is stable for the batch, so
-  a retry is answered with a Conflict instead of a second message. On success the batch's items
-  are marked `sent`. See [decisions](decisions.md).
+- **Decisions.** A click changes the store. When the last pending item is decided, the plugin
+  makes a batch of every decision not yet sent, writes it to the store with its message and its
+  id, and posts one prompt to the session: `{ id, text, delivery: "queue" }`. The batch stays in
+  the store until the server acknowledges it: a retry resends that same message under that same
+  id, and the server answers a repeat with a Conflict instead of a second message. Decisions made
+  meanwhile wait for the next batch. The acknowledgement marks `sent` only a task that still holds
+  the decision the batch carried. See [decisions](decisions.md).
 - **Refreshing.** Every store change and every send outcome fires the plugin's signal; the tab's
   render is memoized on that signal's version and the store's, as is the tab title.
 

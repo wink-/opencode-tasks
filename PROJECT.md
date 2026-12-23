@@ -45,7 +45,9 @@ servers and wants a task list in the panel picker beside Review, Browser and Ter
   Evidence: `tests/test-gui.mjs` counts the buttons and checks that a request sends nothing.
 - When the last pending task is decided, exactly one message reaches the session; a send cannot be
   doubled by a second click or by a click during a send; a failed send keeps the decisions and
-  retries with the same message id. Evidence: `tests/test-gui.mjs`, and the mutation check
+  retries with the same message and id; a decision made while a batch is unacknowledged goes in
+  the next message, never under a second id; an acknowledgement never marks sent a decision that
+  was not the one sent. Evidence: `tests/test-gui.mjs`, and the mutation check
   recorded in the pull request that adds it, where each of these guarantees is broken on purpose
   and the harness fails.
 - `npm test`, the type-check against the real 2.6.7 declarations and `eval/evaluate.sh` pass.

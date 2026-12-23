@@ -66,8 +66,11 @@ function itemView(view, env, sid, item) {
 }
 
 // Shown only while a decision has not reached the agent: a count, and the way to send it now.
-function footer(view, env, sid, unsent) {
-  if (unsent === 0) return null
+// The count is what the next send carries: the batch already made, or all that is unsent.
+function footer(view, env, sid, state) {
+  const count = state.outbox ? state.outbox.items.length : model.counts(state).unsent
+  if (count === 0) return null
+  const unsent = count
   const busy = env.sending(sid)
   const failed = env.failed(sid)
   const action = busy ? "Sending…" : failed ? `Retry sending ${plural(unsent, "decision")}` : `Send ${plural(unsent, "decision")}`
@@ -108,7 +111,7 @@ function body(view, env, sid) {
   })
   return ui.col({ key: "tasks-root", w: "full", h: "full", gap: 0 }, [
     ui.col({ key: "tasks-list", w: "full", grow: 1, gap: 0, scrollY: true }, rows),
-    footer(view, env, sid, model.counts(state).unsent),
+    footer(view, env, sid, state),
   ])
 }
 

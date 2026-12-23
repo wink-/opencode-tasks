@@ -110,20 +110,25 @@ module.exports = plugin.defineWindow((ctx) => {
     return failed.get(sid) === true
   }
 
-  // Sends the decided items whose decision has not reached the agent. It does nothing while a
-  // send for the session is on its way, so two clicks, or a click beside the automatic send,
-  // never send twice.
+  // Sends what the server has not acknowledged: the batch already made, again under its own id,
+  // or a new one made from the decisions that have not gone. It does nothing while a send for
+  // the session is on its way, so two clicks, or a click beside the automatic send, never send
+  // twice. A batch is kept, with its message and its id, until the server acknowledges it, and
+  // the decisions made since wait for the next one: a retry can then never carry a decision the
+  // server already has under a second id.
   function send(sid) {
     if (inFlight.has(sid)) return false
-    const batch = model.unsentDecisions(state(sid))
-    if (batch.length === 0) return false
+    const current = state(sid)
+    const batch = current.outbox || model.buildBatch(sid, current, System.Now())
+    if (!batch) return false
     const session = sessionById(sid)
     if (!session) {
       Toast.Error("Tasks: could not send decisions", "The session is no longer open.")
       return false
     }
-    const ids = batch.map((item) => item.id)
-    const body = { id: model.messageId(sid, batch), text: model.decisionsMessage(batch), delivery: "queue" }
+    // Written down before anything leaves: a lost answer, or a restart, retries the same message.
+    if (!current.outbox) save(sid, model.withOutbox(current, batch))
+    const body = { id: batch.id, text: batch.text, delivery: "queue" }
     inFlight.set(sid, true)
     failed.set(sid, false)
     task.spawn(async () => {
@@ -140,7 +145,8 @@ module.exports = plugin.defineWindow((ctx) => {
         const ok = !!response && (response.ok || response.status === 409)
         if (ok) {
           failed.set(sid, false)
-          save(sid, model.markSent(state(sid), ids, System.Now()))
+          // Only a task that still holds the decision the batch carried is marked sent.
+          save(sid, model.acknowledge(state(sid), batch, System.Now()).state)
           return
         }
         if (!problem && response) problem = response.error ? `${response.error} (HTTP ${response.status})` : `the server answered ${response.status}`
@@ -149,10 +155,10 @@ module.exports = plugin.defineWindow((ctx) => {
         refresh.Fire()
       } finally {
         inFlight.delete(sid)
-        // A decision made while this send was on its way is the start of the next batch. When
-        // nothing else is pending, it goes out by itself, as the automatic send would have it.
+        // A decision made while this send was on its way is the next batch. When nothing else is
+        // pending, it goes out by itself, as the automatic send would have it.
         const now = state(sid)
-        if (!inFlight.has(sid) && model.counts(now).pending === 0 && model.unsentDecisions(now).length > 0 && !failed.get(sid)) {
+        if (!inFlight.has(sid) && now.outbox === null && model.counts(now).pending === 0 && model.unsentDecisions(now).length > 0 && !failed.get(sid)) {
           send(sid)
         } else {
           refresh.Fire()

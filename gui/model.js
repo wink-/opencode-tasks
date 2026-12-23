@@ -12,7 +12,13 @@ const CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
 /**
  * A stored item, in its plain shape.
- * @typedef {{ id: string, title: string, detail?: string, status: "pending" | "accepted" | "rejected", sent: boolean, createdAt: number, updatedAt: number }} Item
+ * @typedef {{ id: string, title: string, detail?: string, status: "pending" | "accepted" | "rejected", sent: boolean, createdAt: number, updatedAt: number, decidedAt?: number }} Item
+ */
+
+/**
+ * A batch of decisions on their way to the server: the message, and the decision each task had
+ * when it was sent.
+ * @typedef {{ id: string, text: string, createdAt: number, items: { id: string, status: "accepted" | "rejected", decidedAt: number, createdAt: number }[] }} Outbox
  */
 
 /**
@@ -25,7 +31,7 @@ function fail(message) {
 }
 
 function defaultState() {
-  return { items: [] }
+  return { items: [], outbox: null }
 }
 
 function oneLine(text) {
@@ -49,8 +55,31 @@ function normalizeItem(raw) {
     createdAt: Number.isFinite(raw.createdAt) ? raw.createdAt : 0,
     updatedAt: Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0,
   }
+  // When it was decided. Only a decision sets it, so a call that updates the task leaves it.
+  if (Number.isFinite(raw.decidedAt) && raw.decidedAt > 0) item.decidedAt = raw.decidedAt
   if (typeof raw.detail === "string" && raw.detail !== "") item.detail = raw.detail
   return item
+}
+
+// The batch of decisions that has left for the server and is not yet acknowledged: its message,
+// and for each task the decision that was sent. Kept until the server answers, so a retry sends
+// the same message under the same id, whatever has happened to the tasks since.
+function normalizeOutbox(raw) {
+  if (!raw || typeof raw !== "object" || typeof raw.id !== "string" || !/^msg_/.test(raw.id)) return null
+  if (typeof raw.text !== "string" || !Array.isArray(raw.items)) return null
+  const items = []
+  for (const entry of raw.items) {
+    if (!entry || typeof entry.id !== "string" || ID.test(entry.id) === false) continue
+    if (entry.status !== "accepted" && entry.status !== "rejected") continue
+    items.push({
+      id: entry.id,
+      status: entry.status,
+      decidedAt: Number.isFinite(entry.decidedAt) ? entry.decidedAt : 0,
+      createdAt: Number.isFinite(entry.createdAt) ? entry.createdAt : 0,
+    })
+  }
+  if (items.length === 0) return null
+  return { id: raw.id, text: raw.text, items, createdAt: Number.isFinite(raw.createdAt) ? raw.createdAt : 0 }
 }
 
 /** The stored value, repaired: unknown fields dropped, an item with a repeated id or no title left out. */
@@ -64,7 +93,12 @@ function normalizeState(raw) {
     seen.add(item.id)
     items.push(item)
   }
-  return { items }
+  return { items, outbox: normalizeOutbox(raw && raw.outbox) }
+}
+
+/** The same state with other items: the batch waiting for the server is kept, as it must be. */
+function withItems(state, items) {
+  return { items, outbox: normalizeState(state).outbox }
 }
 
 /** A slug from a title: its letters and digits in lowercase, runs of the rest as one hyphen. */
@@ -171,7 +205,7 @@ function applyRequest(state, args, now) {
   if (items.length > LIMITS.stored) {
     fail(`that would hold ${items.length} items; at most ${LIMITS.stored} are stored. Pass replace: true, or clear first.`)
   }
-  return { state: { items }, added, updated, removed }
+  return { state: withItems(state, items), added, updated, removed }
 }
 
 /** Marks one item accepted or rejected. A decision is never sent until it is: a changed one is unsent again. */
@@ -182,11 +216,10 @@ function decide(state, id, status, now) {
   const items = normalizeState(state).items.map((item) => {
     if (item.id !== id) return item
     found = true
-    const next = { ...item, status, sent: false, updatedAt: time }
-    return next
+    return { ...item, status, sent: false, decidedAt: time, updatedAt: time }
   })
   if (!found) fail(`no item "${id}"`)
-  return { items }
+  return withItems(state, items)
 }
 
 /** Empties the list, or with resolvedOnly only the items already decided. Returns { state, removed }. */
@@ -197,7 +230,7 @@ function clear(state, args) {
   if (input.resolvedOnly !== undefined && typeof input.resolvedOnly !== "boolean") fail("resolvedOnly must be true or false")
   const items = normalizeState(state).items
   const kept = input.resolvedOnly === true ? items.filter((item) => item.status === "pending") : []
-  return { state: { items: kept }, removed: items.length - kept.length }
+  return { state: withItems(state, kept), removed: items.length - kept.length }
 }
 
 function counts(state) {
@@ -224,12 +257,41 @@ function unsentDecisions(state) {
   return normalizeState(state).items.filter((item) => item.status !== "pending" && !item.sent)
 }
 
-/** Marks the named items sent. Items decided while a send was in flight are not among them. */
-function markSent(state, ids, now) {
-  const sent = new Set(ids)
-  const time = Number.isFinite(now) ? now : 0
-  const items = normalizeState(state).items.map((item) => (sent.has(item.id) ? { ...item, sent: true, updatedAt: time } : item))
-  return { items }
+/**
+ * The batch to send: every decision that has not reached the agent, with the message that
+ * carries it and the id that message will have. The id is made once, here, and travels with the
+ * batch, so nothing that happens to the tasks afterwards can change it.
+ */
+function buildBatch(sessionId, state, now) {
+  const decided = unsentDecisions(state)
+  if (decided.length === 0) return null
+  const items = decided.map((item) => ({ id: item.id, status: item.status, decidedAt: item.decidedAt || 0, createdAt: item.createdAt }))
+  return { id: messageId(sessionId, items, now), text: decisionsMessage(decided), items, createdAt: Number.isFinite(now) ? now : 0 }
+}
+
+/** The state with a batch waiting for the server. */
+function withOutbox(state, outbox) {
+  return { items: normalizeState(state).items, outbox }
+}
+
+/**
+ * What the server's acknowledgement changes: a task is marked sent only if it still holds exactly
+ * the decision the batch carried (the same task, decided the same way at the same time). A task
+ * decided again, or cleared and made anew under the same id, keeps its newer decision unsent.
+ * The batch is then gone: what is left goes in the next one.
+ * @returns {{ state: any, sent: string[] }}
+ */
+function acknowledge(state, outbox, now) {
+  const current = normalizeState(state)
+  const sent = []
+  const items = current.items.map((item) => {
+    const was = outbox && outbox.items.find((entry) => entry.id === item.id)
+    const stands = !!was && was.status === item.status && was.decidedAt === (item.decidedAt || 0) && was.createdAt === item.createdAt
+    if (!stands || item.sent) return item
+    sent.push(item.id)
+    return { ...item, sent: true, updatedAt: Number.isFinite(now) ? now : item.updatedAt }
+  })
+  return { state: { items, outbox: null }, sent }
 }
 
 /** What names a batch of decisions, so a retry of the same batch is known to be the same. */
@@ -259,17 +321,15 @@ function hash(text, seed) {
 }
 
 /**
- * The id of the message that carries a batch: stable for the batch, so a retry reuses it and
- * the server answers a repeat with a Conflict instead of a second message. It has the shape of
- * the server's own message ids: "msg_", then 12 hex characters for (milliseconds * 0x1000 +
- * counter), then 14 characters of the base-62 alphabet. The milliseconds are the batch's
- * newest decision, so the message sorts where it belongs; the rest comes from a hash of the
- * session and the batch.
+ * The id of the message that carries a batch. Made once, when the batch is, and kept with it,
+ * so a retry reuses it and the server answers a repeat with a Conflict instead of a second
+ * message. It has the shape of the server's own message ids: "msg_", then 12 hex characters for
+ * (milliseconds * 0x1000 + counter), then 14 characters of the base-62 alphabet. The
+ * milliseconds are the moment the batch was made, so the message sorts where it belongs; the
+ * rest comes from a hash of the session and the batch.
  */
-function messageId(sessionId, items) {
-  let newest = 0
-  for (const item of items) newest = Math.max(newest, item.updatedAt || item.createdAt || 0)
-  const value = Math.floor(newest) * 0x1000 + 0xabc
+function messageId(sessionId, items, now) {
+  const value = Math.floor(Number.isFinite(now) ? now : 0) * 0x1000 + 0xabc
   let time = ""
   for (let index = 0; index < 6; index++) {
     const byte = Math.floor(value / Math.pow(2, 40 - 8 * index)) % 256
@@ -299,7 +359,9 @@ module.exports = {
   counts,
   summary,
   unsentDecisions,
-  markSent,
+  buildBatch,
+  withOutbox,
+  acknowledge,
   batchKey,
   decisionsMessage,
   messageId,

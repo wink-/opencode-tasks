@@ -33,23 +33,44 @@ formality.
 **Where it is written.** `gui/panel.js` renders two buttons per pending task; the harness counts
 them.
 
-## Decisions go back as one queued prompt with a stable id
+## Decisions go back as queued prompts, each batch with one id it keeps
 
-**Decision.** When the last pending task is decided, the plugin posts one message to
-`POST /api/session/{id}/prompt` with `delivery: "queue"` and an `id` that is fixed for the batch.
+**Decision.** When the last pending task is decided, the plugin makes a batch of every decision
+not yet sent, with one message and one id, writes the batch to the store, and posts it to
+`POST /api/session/{id}/prompt` with `delivery: "queue"`. The batch stays in the store until the
+server acknowledges it. A retry resends that message under that id. Decisions made meanwhile go
+in the next batch. An acknowledgement marks a task sent only if it still holds exactly the
+decision the batch carried.
 
 **Why.** `queue` waits until the agent finishes its current work, where `steer` would cut into
 it: a decision on a task list is rarely an emergency. The server admits a prompt by its message id
-and answers a reused id with a Conflict, so a retry of the same batch can never produce a second
-message. The id has the server's own shape (`msg_`, then the time, then random characters), with
-the time taken from the batch's newest decision, so the message sorts where it belongs.
+and answers a reused id with a Conflict, which is what keeps a batch from being delivered twice:
+but only if the retry really is the same message under the same id. So the id is made once, when
+the batch is, and nothing that happens to the tasks afterwards can change it; and a later
+decision is never folded into a batch the server may already hold. The acknowledgement is matched
+to the decision (the same task, decided the same way at the same time) because a task can be
+cleared and made anew under the same id while its decision is in flight. The id has the server's
+own shape (`msg_`, then the time, then random characters), so the message sorts where it belongs.
 
-**What was rejected.** Letting the server mint the id: a retry after a lost response would then
-send twice. Marking a batch sent on any answer: a Conflict is the only failure that means "sent".
+**What was rejected.**
 
-**Where it is written.** `messageId`, `decisionsMessage` and `unsentDecisions` in `gui/model.js`;
-`send` in `gui/init.js`; the harness proves the same id on retry, the Conflict read as sent, and
-that a click during a send sends nothing.
+- Letting the server mint the id: a retry after a lost response would then send twice.
+- Deriving the id from the decisions (their ids and their timestamps): a call that updates a
+  task, or a decision made before the retry, would give the retry another id, and the server could
+  not recognise it.
+- Rebuilding the batch from whatever is unsent at each attempt: after a lost answer, a decision
+  made since would travel in the same message as the first, under a new id, and the first would
+  be delivered twice.
+- Marking a batch sent on any answer: a Conflict is the only failure that means "sent".
+- Matching the acknowledgement by id alone: it would mark sent a task that was made anew under an
+  old id and decided before the answer arrived.
+
+**Where it is written.** `buildBatch`, `messageId`, `decisionsMessage`, `withOutbox` and
+`acknowledge` in `gui/model.js`; `send` in `gui/init.js`. The harness proves the same message and
+id on retry after a lost answer, with a later decision left for its own; that an identical call
+before the retry changes nothing; that a task made anew under the same id is not marked sent by
+the old decision's answer; that a new window retries the batch that did not get through; the
+Conflict read as sent; and that a click during a send sends nothing.
 
 ## A per-session store, in Desktop
 

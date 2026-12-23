@@ -75,4 +75,9 @@ Tasks decisions: Accepted: fix-login Fix the login; add-tests Add tests. Rejecte
 Every task appears by id and title, accepted first, with no other content. While some tasks are
 still pending, the panel's **Send decisions** button sends the decided ones early. The message is
 an ordinary user prompt with `delivery: "queue"`, so the agent sees it when it finishes its
-current turn. `tasks_status` shows which decisions have been sent.
+current turn.
+
+Decisions go in batches, in order. A batch is one message, and if the server has not acknowledged
+it the panel offers to send it again as the same message; a decision made after it goes in the
+next one. So the agent may receive two short messages rather than one, and never the same
+decision twice. `tasks_status` shows which decisions have been sent.

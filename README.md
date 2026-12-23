@@ -112,7 +112,9 @@ removes the ones dealt with.
   them. Nothing is written to the server until a decision is sent.
 - **A send is a turn.** Each batch of decisions is one user prompt with `delivery: "queue"`, so the
   agent sees it when it finishes its current work. A send that fails leaves the decisions in the
-  panel and says so; a retry reuses the same message id and cannot send the batch twice.
+  panel and says so; a retry resends the same message under the same id and cannot send the batch
+  twice. A decision made while an earlier batch is unacknowledged goes in the next message, so the
+  agent may get two short messages rather than one.
 
 ## Tests
 
