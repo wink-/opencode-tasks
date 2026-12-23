@@ -64,9 +64,15 @@ user ──Accept / Reject──▶ gui/panel.js ──▶ decide() ──▶ Se
 - The plugin writes to the server only through the prompt route, under the `server-write`
   capability, and only when the user decides.
 
+# Verification
+
+- 2026-12-23: first live pass on a Windows OpenCode Desktop (plugin host contract 1.23) verified the
+  picker row, the submitted list, Accept and Reject clicks, the queued decision messages and
+  `tasks_clear`. See `README.md` § Verification.
+- Verified only in the mock host so far: the pending count on the picker and tab, the empty state,
+  restart persistence, the early Send decisions footer, and the send-failure retry.
+
 # Open questions
 
-- The look of the tab and of the picker row on a real Desktop: not verified on this host, which
-  has no Desktop binary. Rob's test is the first render.
 - Whether a panel's content scrolls by itself when many items are shown: the list is a scrollable
   column, and that is as far as the declarations say.

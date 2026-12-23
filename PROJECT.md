@@ -8,7 +8,7 @@ x-lab-stage: lab
 x-lab-target: "opencode-plugin"
 x-lab-victory: "A Tasks tab appears once in Desktop's side-panel picker with its pending count; an agent submits, reads and clears tasks through three MCP tools; every task is decided by a click; each batch of decisions reaches the agent exactly once as a queued message; npm test, the type-check against the real declarations and lab eval pass, and Rob sees the panel work on his Desktop"
 x-lab-created: "2026-12-23T20:19:31Z"
-x-lab-updated: "2026-12-23T20:50:00Z"
+x-lab-updated: "2026-12-23T23:27:36Z"
 ---
 
 # opencode-tasks
@@ -37,12 +37,13 @@ servers and wants a task list in the panel picker beside Review, Browser and Ter
 ## Victory criteria
 
 - In Desktop's side-panel picker, **Tasks** appears once, beside Review, with `N pending` once
-  there are tasks; it opens as a tab of the session's side region. Evidence: Rob's Desktop test
-  (the render cannot be verified on this host).
+  there are tasks; it opens as a tab of the session's side region. Evidence: verified live on a
+  Windows OpenCode Desktop (plugin host contract 1.23) on 2026-12-23; see README.md § Verification.
 - `tasks_request` stores 1 to 20 tasks, returns at once and opens the panel; a refused call changes
   nothing. Evidence: `tests/test-gui.mjs`, `tests/test-model.mjs`.
 - Every pending task shows **Accept** and **Reject**; nothing is accepted without a click.
-  Evidence: `tests/test-gui.mjs` counts the buttons and checks that a request sends nothing.
+  Evidence: `tests/test-gui.mjs` counts the buttons and checks that a request sends nothing; both
+  buttons and the queued decisions message were exercised live on 2026-12-23 (README.md § Verification).
 - When the last pending task is decided, exactly one message reaches the session; a send cannot be
   doubled by a second click or by a click during a send; a failed send keeps the decisions and
   retries with the same message and id; a decision made while a batch is unacknowledged goes in
@@ -51,7 +52,7 @@ servers and wants a task list in the panel picker beside Review, Browser and Ter
   recorded in the pull request that adds it, where each of these guarantees is broken on purpose
   and the harness fails.
 - `npm test`, the type-check against the real 2.6.7 declarations and `eval/evaluate.sh` pass.
-  Evidence: `eval/results/`, CI.
+  Evidence: `eval/results/`, CI, and the live Desktop pass recorded in README.md § Verification.
 
 ## Non-goals
 
@@ -68,12 +69,15 @@ servers and wants a task list in the panel picker beside Review, Browser and Ter
   Node: the contract allowlist and its generator, the package and the manifest against the
   release's schema, the model, and the GUI harness. With `OPENCODE_DTS` set to the release's
   `opencode.d.ts`, it also type-checks the scripts against them.
-- Judgment rubric: what `eval/criteria.md` scores. The look of the tab and of the picker row can
-  only be judged on a real Desktop, which this host does not have.
+- Judgment rubric: what `eval/criteria.md` scores. The look of the tab and of the picker row was
+  judged in the first live Desktop pass on 2026-12-23 (README.md § Verification).
 - Promotion target and deploy owner: `opencode-plugin`. Rob installs the four `gui/` files in his
   Desktop's plugin folder (see `README.md` and `deploy/manifest.yaml`) and verifies there.
 
 ## Stage history
 
 - 2026-12-23: `idea` to `lab`. The scaffold was created; the plugin, its tests and its docs were
-  built on branch `feat/tasks-panel` and opened for review. Not yet evaluated on a real Desktop.
+  built on branch `feat/tasks-panel`, reviewed, and merged as PR #1.
+- 2026-12-23: First live Desktop verification passed (Windows OpenCode Desktop, plugin host
+  contract 1.23): the picker row, the submitted task list, Accept and Reject clicks, the queued
+  decision messages and `tasks_clear`. See README.md § Verification.
