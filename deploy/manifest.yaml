@@ -3,15 +3,17 @@ project: opencode-tasks
 # Target definitions only. NEVER put passwords, tokens, keys, or live data here.
 targets:
   staging:
+    # One launch of OpenCode Desktop from the staged folder, on the reviewer's machine.
     host: null
     method: manual
-    healthcheck: null
+    healthcheck: "opencode-desktop --plugin-dir <staged folder>, then Settings > Extensions > Plugins lists opencode-tasks as enabled, and the side-panel picker lists Tasks"
     requires_approval: false
   production:
+    # The owner's Desktop: the four gui/ files in <data>/plugins/opencode-tasks/.
     host: null
     method: manual
-    healthcheck: null
+    healthcheck: "Settings > Extensions > Plugins lists opencode-tasks as enabled; the side-panel picker lists Tasks with its pending count; tasks_request opens the tab; an accepted task's decision arrives in the session once"
     requires_approval: true
 rollback:
-  method: redeploy_previous_tag
-  notes: "Document exact rollback commands here."
+  method: remove_plugin_folder
+  notes: "Remove <data>/plugins/opencode-tasks (Windows: %APPDATA%\\rune-opencode\\plugins\\opencode-tasks) or restore the four files of the previous revision, then restart Desktop. The plugin keeps its data in Desktop's store for each session; removing the folder hides it and leaves no server-side state."

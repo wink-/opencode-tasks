@@ -1,0 +1,21 @@
+{
+  "name": "opencode-tasks",
+  "version": "0.1.0",
+  "description": "Tasks panel for OpenCode Desktop: an agent-submitted task list that requires explicit click acceptance in the session side panel",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wink-/opencode-tasks.git"
+  },
+  "exports": {
+    "./gui-experimental": "./gui/plugin.toml"
+  },
+  "files": [
+    "gui"
+  ],
+  "scripts": {
+    "test": "node tests/test-contract.mjs && node tests/test-package.mjs && node tests/test-model.mjs && node tests/test-gui.mjs",
+    "typecheck:gui": "node tests/typecheck-gui.mjs",
+    "allowlist": "node tests/tools/extract-contract.mjs"
+  }
+}

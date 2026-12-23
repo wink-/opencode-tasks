@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Run the test suites
+        run: npm test
+
+      - name: Download OpenCode 2.6.7 plugin declarations
+        run: |
+          curl --fail --location --retry 3 --retry-delay 2 \
+            https://raw.githubusercontent.com/anomalyco/opencode/v2.6.7/packages/desktop/plugins/opencode.d.ts \
+            --output "$RUNNER_TEMP/opencode-2.6.7.d.ts"
+          head -1 "$RUNNER_TEMP/opencode-2.6.7.d.ts"
+
+      - name: Install TypeScript for the GUI typecheck
+        run: npm install --no-save --no-package-lock typescript@5.7.3
+
+      - name: Type-check the GUI against the real 2.6.7 declarations
+        run: node tests/typecheck-gui.mjs --dts "$RUNNER_TEMP/opencode-2.6.7.d.ts" --tsc node_modules/typescript/bin/tsc
+
+      - name: The lab's evaluation gate
+        run: bash eval/evaluate.sh

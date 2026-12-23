@@ -1,0 +1,455 @@
+import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
+import { fileURLToPath } from "node:url"
+import vm from "node:vm"
+import { loadContract } from "./contract.mjs"
+
+function loadCommonJS(rel, resolveImport) {
+  const file = fileURLToPath(new URL(rel, import.meta.url))
+  const code = readFileSync(file, "utf8")
+  const module = { exports: {} }
+  const fn = new vm.Script(`(function (module, exports, require, task, console) {\n${code}\n})`, { filename: file }).runInThisContext()
+  fn(module, module.exports, resolveImport, globalThis.__tasksHarnessTask, { log() {}, warn: console.warn, error: console.error })
+  return module.exports
+}
+
+// GUI plugin harness test
+//
+// The mock host is strict. Every `ui.*` props object, spec object, service member and context
+// member goes through tests/contract.mjs, which accepts only what the targeted OpenCode release
+// declares. A permissive mock is how a plugin passes here and does nothing in the app.
+const contract = loadContract()
+const plain = (value) => JSON.parse(JSON.stringify(value))
+
+const sessions = [
+  { id: "ses_1", serverId: "local", directory: "/a", title: "First session" },
+  { id: "ses_2", serverId: "streetcats", directory: "/b", title: "Remote session" },
+]
+let routed = sessions[0]
+let clock = 1000
+const toasts = []
+const opened = [] // every Layout call: [method, panelId, options]
+const requests = [] // every Server.RequestAsync call: [method, path, body, options]
+const panelState = new Map() // `${panelId}|${sessionId}` -> "open" | "closed"
+let respond = () => ({ ok: true, status: 200, json: {} })
+const spawned = []
+// The store outlives a context, as the persisted one outlives a window: a second context loads it.
+const store = new Map() // sessionId -> value
+let version = 0
+const storeChanged = signal()
+globalThis.__tasksHarnessTask = { spawn(fn) { const running = fn(); spawned.push(running); return running } }
+
+function signal() {
+  const listeners = new Set()
+  return {
+    Connect(cb) { listeners.add(cb); return { Disconnect() { listeners.delete(cb) } } },
+    Fire(...args) { for (const cb of [...listeners]) cb(...args) },
+  }
+}
+
+// Names the plugin's call site in a contract violation, such as `gui/init.js:251`.
+function site() {
+  const frame = new Error().stack.split("\n").find((line) => /\/gui\/[a-z]+\.js:/.test(line))
+  const at = frame && /gui\/[a-z]+\.js:(\d+:\d+)/.exec(frame)
+  return at ? `gui/x.js:${at[1]}` : "gui"
+}
+function fileOf() {
+  const frame = new Error().stack.split("\n").find((line) => /\/gui\/[a-z]+\.js:/.test(line))
+  const at = frame && /\/(gui\/[a-z]+\.js):/.exec(frame)
+  return at ? at[1] : "gui/init.js"
+}
+
+function createContext() {
+  const panels = []
+  const commands = []
+  const menuItems = []
+  const tools = []
+  const services = (name) => {
+    if (name === "Sessions") {
+      return {
+        Get(id) { return sessions.find((session) => session.id === id) || null },
+        List(options) { return options && options.server === "*" ? sessions.slice() : sessions.filter((session) => session.serverId === "local") },
+        Routed: () => routed,
+      }
+    }
+    if (name === "Store") {
+      return {
+        SessionValue(storeName, initial) {
+          assert.equal(storeName, "tasks")
+          return {
+            Get(sid) { return store.has(sid) ? plain(store.get(sid)) : plain(initial) },
+            Set(sid, value) {
+              const next = plain(value)
+              if (store.has(sid) && JSON.stringify(store.get(sid)) === JSON.stringify(next)) return
+              store.set(sid, next); version++; storeChanged.Fire(sid, plain(next))
+            },
+            Version: () => version,
+            Changed: storeChanged,
+          }
+        },
+      }
+    }
+    if (name === "Layout") {
+      const stateOf = (panelId, sid) => panelState.get(`${panelId}|${sid}`) || "closed"
+      return {
+        OpenPanel(panelId, options) { contract.spec("openPanel", options, site()); opened.push(["OpenPanel", panelId, options]); panelState.set(`${panelId}|${options && options.sessionId}`, "open") },
+        TogglePanel(panelId, options) { contract.spec("openPanel", options, site()); opened.push(["TogglePanel", panelId, options]); panelState.set(`${panelId}|${options && options.sessionId}`, stateOf(panelId, options && options.sessionId) === "open" ? "closed" : "open") },
+        ClosePanel(panelId, options) { contract.spec("openPanel", options, site()); opened.push(["ClosePanel", panelId, options]); panelState.set(`${panelId}|${options && options.sessionId}`, "closed") },
+        PanelState: stateOf,
+      }
+    }
+    if (name === "Toast") {
+      return {
+        Info: (title, description) => toasts.push(["info", title, description]),
+        Success: (title, description) => toasts.push(["success", title, description]),
+        Error: (title, description) => toasts.push(["error", title, description]),
+      }
+    }
+    if (name === "Server") {
+      return {
+        async RequestAsync(method, path, body, options) {
+          contract.spec("serverRequest", options || {}, site())
+          requests.push([method, path, plain(body), plain(options)])
+          return respond()
+        },
+        EncodeUri: (text) => encodeURIComponent(text),
+      }
+    }
+    if (name === "System") return { Now: () => clock, RandomId: () => `id-${Math.random()}` }
+    throw new Error(`missing service ${name}`)
+  }
+  const base = {
+    id: "opencode-tasks",
+    contract: "1.22",
+    CreateSignal() {
+      let v = 0
+      const s = signal()
+      return { ...s, Version: () => v, Fire(...args) { v++; s.Fire(...args) } }
+    },
+    GetService(name) { return contract.service(name, services(name), site()) },
+    AddPanel(spec) { contract.spec("panel", spec, site()); panels.push(spec); return { Withdraw() {} } },
+    AddCommand(spec) { contract.spec("command", spec, site()); if (spec.slash) contract.spec("slash", spec.slash, site()); commands.push(spec); return { Withdraw() {} } },
+    AddMenuItem(spec) { contract.spec("menuItemSessionPanel", spec, site()); menuItems.push(spec); return { Withdraw() {} } },
+    AddMcpTool(spec) { contract.spec("mcpTool", spec, site()); tools.push(spec); return { Withdraw() {} } },
+  }
+  return { ctx: contract.context(base, "gui/init.js"), panels, commands, menuItems, tools, store }
+}
+
+const ui = new Proxy({}, {
+  get(_target, name) {
+    if (typeof name !== "string") return undefined
+    return (first, ...args) => {
+      const where = `${fileOf()}:1`
+      // `ui.text(content, props, ...args)` takes its props second; every other node first.
+      if (name === "text") {
+        const props = args.length ? args[0] : {}
+        contract.ui("text", props, where)
+        return { type: "text", content: first, props: props || {} }
+      }
+      const props = first && typeof first === "object" && !Array.isArray(first) ? first : {}
+      contract.ui(name, props, where)
+      const children = Array.isArray(args[args.length - 1]) ? args[args.length - 1] : Array.isArray(first) ? first : []
+      return { type: name, props, children }
+    }
+  },
+})
+
+const resolvePlugin = (id) => {
+  if (id === "@opencode/plugin") return { defineWindow: (setup) => ({ __setup: setup }) }
+  if (id === "@opencode/ui") return ui
+  if (id === "./model") return loadCommonJS("../gui/model.js", () => { throw new Error("the model requires nothing") })
+  if (id === "./panel") return loadCommonJS("../gui/panel.js", resolvePlugin)
+  throw new Error(`unexpected require ${id}`)
+}
+const entry = loadCommonJS("../gui/init.js", resolvePlugin)
+
+// --- registration --------------------------------------------------------------------------------------
+const first = createContext()
+entry.__setup(first.ctx)
+assert.equal(first.panels.length, 1)
+const panel = first.panels[0]
+assert.equal(panel.id, "tasks")
+assert.equal(panel.title, "Tasks")
+assert.equal(panel.icon, "circle-check")
+assert.equal(panel.order, 12)
+assert.equal(panel.launcher, false, "the picker row comes from the menu item; a launcher panel would be listed twice")
+assert.equal(typeof panel.tabTitle, "function")
+assert.equal(typeof panel.render, "function")
+assert.equal(first.menuItems.length, 1)
+const item = first.menuItems[0]
+assert.deepEqual([item.menu, item.id, item.title, item.icon, item.order], ["session.panel", "tasks", "Tasks", "circle-check", 12])
+for (const member of ["opened", "detail", "run"]) assert.equal(typeof item[member], "function", `the menu item ${member}()`)
+assert.equal(first.commands.length, 1)
+const command = first.commands[0]
+assert.equal(command.requiresSession, true)
+assert.equal(command.bind, undefined, "no default keybind: it would take a shortcut from the user")
+assert.deepEqual(command.slash, { name: "tasks" })
+assert.deepEqual(first.tools.map((tool) => tool.name), ["tasks_request", "tasks_status", "tasks_clear"])
+const tool = (name) => first.tools.find((entry_) => entry_.name === name)
+for (const spec of first.tools) {
+  assert.equal(spec.inputSchema.type, "object", `${spec.name}: its arguments are an object`)
+  assert.equal(spec.inputSchema.additionalProperties, false, `${spec.name}: an unknown argument is refused by the schema`)
+}
+const as = (sessionId, targetSessionId = sessionId) => ({ sessionId, directory: "/a", targetSessionId })
+const state = (context, sid) => context.store.get(sid) || { items: [] }
+
+const view = { Memo(_key, _version, build) { return build() }, Handler: (cb) => cb }
+const render = (context, sid) => context.panels[0].render(view, { sessionId: sid, directory: "/a", active: true, placement: "side", width: 320, height: 600 })
+function find(node, type) {
+  if (!node || typeof node !== "object") return []
+  const out = node.type === type ? [node] : []
+  for (const child of node.children || []) out.push(...find(child, type))
+  return out
+}
+// What a reader sees: the text nodes, then the badges' texts.
+const texts = (tree) => [...find(tree, "text").map((node) => node.content), ...find(tree, "badge").map((node) => node.props.text)]
+const buttons = (tree) => find(tree, "button").map((node) => node.props.text)
+const button = (tree, key) => find(tree, "button").find((node) => node.props.key === key)
+const flush = async () => { for (let i = 0; i < 6; i++) await new Promise((resolve) => setTimeout(resolve, 0)) }
+const settled = async () => { await flush(); await Promise.all(spawned.splice(0).map((p) => p.catch(() => {}))); await flush() }
+const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r }); return { promise, resolve } }
+
+// --- the empty state ------------------------------------------------------------------------------------
+{
+  let tree = render(first, "ses_1")
+  assert.deepEqual(texts(tree), ["No tasks need acceptance."], "nothing but one quiet line")
+  assert.deepEqual(buttons(tree), [], "no button, no footer, no helper text")
+  assert.equal(panel.tabTitle("ses_1"), "Tasks")
+  assert.equal(item.detail("ses_1"), null)
+  assert.equal(item.opened("ses_1"), false)
+  assert.equal(item.when, undefined, "offered in every session")
+}
+
+// --- a request adds items and opens the panel -----------------------------------------------------------
+{
+  const out = tool("tasks_request").call({ items: [{ id: "fix-login", title: "Fix the login", detail: "The button does nothing" }, { title: "Write tests" }] }, as("ses_1"))
+  assert.equal(out.state, "pending")
+  assert.deepEqual(out.added, ["fix-login", "write-tests"])
+  assert.deepEqual([out.updated, out.removed], [[], 0])
+  assert.deepEqual(out.counts, { total: 2, pending: 2, accepted: 0, rejected: 0, unsent: 0 })
+  assert.equal(out.sessionId, "ses_1")
+  assert.deepEqual(opened.at(-1), ["OpenPanel", "tasks", { sessionId: "ses_1" }])
+  assert.equal(requests.length, 0, "a request sends nothing")
+  assert.deepEqual(state(first, "ses_1").items.map((i) => [i.id, i.status, i.sent]), [["fix-login", "pending", false], ["write-tests", "pending", false]])
+  assert.equal(panel.tabTitle("ses_1"), "Tasks (2)")
+  assert.equal(item.detail("ses_1"), "2 pending")
+  assert.equal(item.opened("ses_1"), true)
+
+  let tree = render(first, "ses_1")
+  assert.deepEqual(texts(tree).slice(0, 3), ["Fix the login", "The button does nothing", "Write tests"])
+  assert.deepEqual(buttons(tree), ["Accept", "Reject", "Accept", "Reject"], "each pending item asks for one of two clicks; there is no Accept all")
+  assert.equal(button(tree, "tasks-send"), undefined, "nothing to send yet: no footer")
+  assert.equal(texts(tree).some((text) => /accept all|helper|click to/i.test(text)), false)
+}
+
+// --- a decision on one of two items waits for the footer's button ----------------------------------------
+{
+  clock = 2000
+  button(render(first, "ses_1"), "tasks-fix-login-accept").props.onPress()
+  assert.deepEqual(state(first, "ses_1").items.map((i) => [i.id, i.status, i.sent]), [["fix-login", "accepted", false], ["write-tests", "pending", false]])
+  assert.equal(requests.length, 0, "one item is still pending: nothing is sent by itself")
+  let tree = render(first, "ses_1")
+  assert.deepEqual(buttons(tree), ["Accept", "Reject", "Send 1 decision"], "the other item still asks; the footer offers to send the one decision now")
+  assert.ok(texts(tree).includes("Accepted") && texts(tree).includes("Not sent yet"), "a decided item shows its decision and that it has not gone")
+  assert.ok(texts(tree).includes("Not sent yet."), "the footer says plainly that the decision has not gone")
+  assert.equal(button(tree, "tasks-fix-login-accept"), undefined, "a decided item asks no more")
+  assert.equal(panel.tabTitle("ses_1"), "Tasks (1)", "the count is of pending items")
+
+  // The button sends the one decision, queued, to the session's server.
+  button(tree, "tasks-send").props.onPress()
+  await settled()
+  assert.equal(requests.length, 1)
+  const [method, path, body, options] = requests[0]
+  assert.equal(method, "POST")
+  assert.equal(path, "/api/session/ses_1/prompt")
+  // The body is exactly what the prompt route takes: a message id, the text, and the delivery.
+  assert.deepEqual(body, { id: body.id, text: "Tasks decisions: Accepted: fix-login Fix the login.", delivery: "queue" })
+  assert.deepEqual(Object.keys(body).sort(), ["delivery", "id", "text"])
+  assert.match(body.id, /^msg_[0-9a-f]{12}[0-9A-Za-z]{14}$/, "the server's own message id shape")
+  assert.deepEqual(options, { server: "local" })
+  assert.deepEqual(state(first, "ses_1").items.map((i) => [i.id, i.status, i.sent]), [["fix-login", "accepted", true], ["write-tests", "pending", false]])
+  tree = render(first, "ses_1")
+  assert.ok(texts(tree).includes("Sent"), "the item shows that its decision has gone")
+  assert.equal(button(tree, "tasks-send"), undefined, "nothing unsent: no footer")
+}
+
+// --- the last pending item's decision goes out by itself --------------------------------------------------
+{
+  clock = 3000
+  button(render(first, "ses_1"), "tasks-write-tests-reject").props.onPress()
+  await settled()
+  assert.equal(requests.length, 2)
+  const body = requests[1][2]
+  assert.equal(body.text, "Tasks decisions: Rejected: write-tests Write tests.")
+  assert.notEqual(body.id, requests[0][2].id, "another batch, another message")
+  assert.equal(panel.tabTitle("ses_1"), "Tasks")
+  assert.equal(item.detail("ses_1"), null)
+  assert.deepEqual(state(first, "ses_1").items.map((i) => i.sent), [true, true], "decided items stay listed, marked sent, until the agent clears them")
+}
+
+// --- a failed send keeps the decisions and retries with the same message id --------------------------------
+{
+  tool("tasks_request").call({ items: [{ id: "deploy", title: "Deploy" }] }, as("ses_1"))
+  respond = () => ({ ok: false, status: 503, text: "busy", error: "Service Unavailable" })
+  button(render(first, "ses_1"), "tasks-deploy-accept").props.onPress()
+  await settled()
+  assert.equal(requests.length, 3)
+  assert.deepEqual(toasts.at(-1).slice(0, 2), ["error", "Tasks: could not send decisions"])
+  assert.match(toasts.at(-1)[2], /503/)
+  assert.deepEqual(state(first, "ses_1").items.map((i) => [i.id, i.sent]), [["fix-login", true], ["write-tests", true], ["deploy", false]])
+  let tree = render(first, "ses_1")
+  assert.deepEqual(buttons(tree), ["Retry sending 1 decision"], "the footer offers the retry")
+  assert.ok(texts(tree).includes("The last attempt failed. Nothing was sent."))
+  const failedId = requests[2][2].id
+  // A thrown error is the same: nothing sent, a toast, the retry offered.
+  respond = () => { throw new Error("socket closed") }
+  button(tree, "tasks-send").props.onPress()
+  await settled()
+  assert.equal(requests.length, 4)
+  assert.match(toasts.at(-1)[2], /socket closed/)
+  assert.equal(requests[3][2].id, failedId, "the retry of a batch reuses its message id")
+  // The retry that gets through marks it sent.
+  respond = () => ({ ok: true, status: 200, json: {} })
+  button(render(first, "ses_1"), "tasks-send").props.onPress()
+  await settled()
+  assert.equal(requests.length, 5)
+  assert.equal(requests[4][2].id, failedId)
+  assert.deepEqual(state(first, "ses_1").items.map((i) => [i.id, i.sent]).at(-1), ["deploy", true])
+  assert.equal(button(render(first, "ses_1"), "tasks-send"), undefined)
+}
+
+// --- a Conflict is a send that already landed -------------------------------------------------------------
+{
+  tool("tasks_request").call({ items: [{ id: "audit", title: "Audit" }] }, as("ses_1"))
+  respond = () => ({ ok: false, status: 409, text: "Prompt message ID conflicts with an existing durable record" })
+  button(render(first, "ses_1"), "tasks-audit-reject").props.onPress()
+  await settled()
+  assert.deepEqual(state(first, "ses_1").items.map((i) => [i.id, i.sent]).at(-1), ["audit", true])
+  assert.equal(toasts.length, 2, "no error toast for a Conflict")
+}
+
+// --- two sends never go at once, and a decision made in flight starts the next batch ----------------------
+{
+  const before = requests.length
+  tool("tasks_request").call({ items: [{ id: "one", title: "One" }, { id: "two", title: "Two" }, { id: "three", title: "Three" }] }, as("ses_1"))
+  button(render(first, "ses_1"), "tasks-one-accept").props.onPress()
+  button(render(first, "ses_1"), "tasks-two-accept").props.onPress()
+  const gate = deferred()
+  respond = () => gate.promise
+  let tree = render(first, "ses_1")
+  button(tree, "tasks-send").props.onPress()
+  await flush()
+  assert.equal(requests.length, before + 1, "the footer's button sends the two decisions")
+  tree = render(first, "ses_1")
+  assert.deepEqual(buttons(tree), ["Accept", "Reject", "Sending…"], "while it is on its way the footer says so and does nothing")
+  assert.ok(texts(tree).includes("Sending to the agent…"))
+  assert.equal(button(tree, "tasks-send").props.disabled, true)
+  button(tree, "tasks-send").props.onPress()
+  button(tree, "tasks-send").props.onPress()
+  await flush()
+  assert.equal(requests.length, before + 1, "a second and a third click send nothing")
+  // The last pending item is decided while the first batch is in flight.
+  button(tree, "tasks-three-reject").props.onPress()
+  await flush()
+  assert.equal(requests.length, before + 1, "nor does the automatic send, while the first is in flight")
+  gate.resolve({ ok: true, status: 200, json: {} })
+  await settled()
+  assert.equal(requests.length, before + 2, "then the next batch goes out by itself: nothing is pending")
+  assert.match(requests[before][2].text, /^Tasks decisions: Accepted: one One; two Two\.$/)
+  assert.match(requests[before + 1][2].text, /^Tasks decisions: Rejected: three Three\.$/)
+  assert.deepEqual(state(first, "ses_1").items.filter((i) => ["one", "two", "three"].includes(i.id)).map((i) => i.sent), [true, true, true])
+  assert.equal(button(render(first, "ses_1"), "tasks-send"), undefined)
+}
+
+// --- a session the app no longer holds, a remote server, a subagent's call ----------------------------------
+{
+  const before = requests.length
+  tool("tasks_request").call({ items: [{ id: "x", title: "X" }] }, as("ses_1"))
+  const held = sessions.splice(0, sessions.length) // every session gone
+  button(render(first, "ses_1"), "tasks-x-accept").props.onPress()
+  await settled()
+  assert.equal(requests.length, before, "nothing is sent for a session that is not open")
+  assert.deepEqual(toasts.at(-1).slice(0, 3), ["error", "Tasks: could not send decisions", "The session is no longer open."])
+  sessions.push(...held)
+  respond = () => ({ ok: true, status: 200, json: {} })
+  button(render(first, "ses_1"), "tasks-send").props.onPress()
+  await settled()
+  assert.equal(requests.length, before + 1, "the retry finds the session again")
+
+  // A subagent's call is stored for, and opens the panel of, the session it works for.
+  const out = tool("tasks_request").call({ items: [{ id: "remote-task", title: "On the remote server" }] }, as("ses_sub", "ses_2"))
+  assert.equal(out.sessionId, "ses_2")
+  assert.deepEqual(opened.at(-1), ["OpenPanel", "tasks", { sessionId: "ses_2" }])
+  assert.equal(panel.tabTitle("ses_2"), "Tasks (1)")
+  button(render(first, "ses_2"), "tasks-remote-task-accept").props.onPress()
+  await settled()
+  assert.deepEqual(requests.at(-1).slice(0, 2), ["POST", "/api/session/ses_2/prompt"])
+  assert.deepEqual(requests.at(-1)[3], { server: "streetcats" }, "the prompt goes to the session's own server")
+  // The first session's list is untouched by the second's.
+  assert.equal(state(first, "ses_1").items.some((i) => i.id === "remote-task"), false)
+}
+
+// --- the other two tools ----------------------------------------------------------------------------------
+{
+  const status = tool("tasks_status").call({}, as("ses_2"))
+  assert.deepEqual(status.items, [{ id: "remote-task", title: "On the remote server", status: "accepted", sent: true }])
+  assert.deepEqual(status.counts, { total: 1, pending: 0, accepted: 1, rejected: 0, unsent: 0 })
+  tool("tasks_request").call({ items: [{ id: "later", title: "Later" }] }, as("ses_2"))
+  const cleared = tool("tasks_clear").call({ resolvedOnly: true }, as("ses_2"))
+  assert.deepEqual([cleared.removed, cleared.counts.total], [1, 1])
+  assert.deepEqual(state(first, "ses_2").items.map((i) => i.id), ["later"], "resolvedOnly keeps the pending one")
+  assert.equal(panel.tabTitle("ses_2"), "Tasks (1)")
+  const all = tool("tasks_clear").call({}, as("ses_2"))
+  assert.deepEqual([all.removed, all.counts], [1, { total: 0, pending: 0, accepted: 0, rejected: 0, unsent: 0 }])
+  assert.deepEqual(render(first, "ses_2").children.length, 1)
+  assert.deepEqual(texts(render(first, "ses_2")), ["No tasks need acceptance."])
+}
+
+// --- what the tools refuse, with nothing stored and no panel opened ---------------------------------------
+{
+  const openedBefore = opened.length
+  const stored = JSON.stringify(state(first, "ses_1"))
+  const refuse = (name, args, message) => {
+    assert.throws(() => tool(name).call(args, as("ses_1")), (error) => {
+      assert.match(error.message, message)
+      return true
+    })
+    assert.equal(JSON.stringify(state(first, "ses_1")), stored, "a refused call stores nothing")
+  }
+  refuse("tasks_request", { items: [] }, /at least one item/)
+  refuse("tasks_request", { items: [{ title: "" }] }, /items\[0\]\.title must be a non-empty string/)
+  refuse("tasks_request", { items: [{ id: "Not A Slug", title: "x" }] }, /items\[0\]\.id must be a slug/)
+  refuse("tasks_request", { items: [{ id: "dup", title: "x" }, { id: "dup", title: "y" }] }, /names the id "dup" twice/)
+  refuse("tasks_request", { items: [{ title: "x", status: "accepted" }] }, /has no field "status"/)
+  refuse("tasks_request", { items: "x" }, /items must be an array/)
+  refuse("tasks_clear", { resolvedOnly: "yes" }, /resolvedOnly must be true or false/)
+  assert.equal(opened.length, openedBefore, "a refused call opens nothing")
+}
+
+// --- the command and the menu item ------------------------------------------------------------------------
+{
+  routed = sessions[1]
+  assert.equal(item.opened("ses_2"), true, "opened by the request above")
+  command.run()
+  assert.deepEqual(opened.at(-1), ["TogglePanel", "tasks", { sessionId: "ses_2" }])
+  assert.equal(item.opened("ses_2"), false, "toggled closed")
+  command.run()
+  assert.equal(item.opened("ses_2"), true, "and open again")
+  item.run("ses_1")
+  assert.deepEqual(opened.at(-1), ["OpenPanel", "tasks", { sessionId: "ses_1" }])
+  assert.equal(item.opened("ses_1"), true)
+  item.run()
+  assert.deepEqual(opened.at(-1), ["OpenPanel", "tasks", { sessionId: "ses_2" }], "without an id, the routed session")
+}
+
+// --- a new window loads the same state and sends with the same ids -------------------------------------------
+{
+  const second = createContext()
+  entry.__setup(second.ctx)
+  assert.equal(second.panels[0].tabTitle("ses_1"), "Tasks", "nothing pending in that session by now")
+  assert.deepEqual(texts(render(second, "ses_1")).slice(0, 1), ["Fix the login"])
+  const request = second.tools.find((t) => t.name === "tasks_request").call({ items: [{ id: "again", title: "Again" }] }, as("ses_1"))
+  assert.equal(request.added.length, 1)
+}
+
+console.log(`gui harness tests passed (${contract.label})`)

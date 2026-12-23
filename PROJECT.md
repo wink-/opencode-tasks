@@ -6,9 +6,9 @@ tags: [project]
 x-lab-owner: "Oracle"
 x-lab-stage: lab
 x-lab-target: "opencode-plugin"
-x-lab-victory: "Describe what must be true to call this project conquered"
+x-lab-victory: "A Tasks tab appears once in Desktop's side-panel picker with its pending count; an agent submits, reads and clears tasks through three MCP tools; every task is decided by a click; each batch of decisions reaches the agent exactly once as a queued message; npm test, the type-check against the real declarations and lab eval pass, and Rob sees the panel work on his Desktop"
 x-lab-created: "2026-12-23T20:19:31Z"
-x-lab-updated: "2026-12-23T20:19:31Z"
+x-lab-updated: "2026-12-23T20:50:00Z"
 ---
 
 # opencode-tasks
@@ -17,27 +17,61 @@ Tasks panel for OpenCode Desktop: an agent-submitted task list that requires exp
 
 ## Purpose
 
-Why this project exists and who it serves.
+An agent that proposes work should not be able to mark it accepted. This plugin gives the agent a
+way to hand a task list to the person (three MCP tools), gives the person a place to accept or
+reject each task by click (a tab of the session's side panel), and carries the decisions back to
+the agent as one message. It serves Rob, who runs OpenCode Desktop against local and remote
+servers and wants a task list in the panel picker beside Review, Browser and Terminal.
 
 ## Scope
 
-What is in scope for the laboratory build.
+- A GUI plugin for native OpenCode Desktop (plugin contract 1.22), loaded from the Desktop
+  machine: `gui/plugin.toml`, `gui/init.js`, `gui/model.js`, `gui/panel.js`.
+- The panel, its single row in the side-panel picker, a palette command with a `/tasks` slash form.
+- The tools `tasks_request`, `tasks_status` and `tasks_clear` on the client `rune` MCP server.
+- Sending decisions as a queued prompt with a message id that is stable for the batch.
+- Tests that hold the plugin to the release's declarations without a Desktop: a generated contract
+  allowlist, the release's manifest schema, a strict mock host, a type-check against the real
+  declarations.
 
 ## Victory criteria
 
-Concrete, verifiable outcomes that mean this project is ready to promote and
-deploy. Link to the evidence that proves them.
+- In Desktop's side-panel picker, **Tasks** appears once, beside Review, with `N pending` once
+  there are tasks; it opens as a tab of the session's side region. Evidence: Rob's Desktop test
+  (the render cannot be verified on this host).
+- `tasks_request` stores 1 to 20 tasks, returns at once and opens the panel; a refused call changes
+  nothing. Evidence: `tests/test-gui.mjs`, `tests/test-model.mjs`.
+- Every pending task shows **Accept** and **Reject**; nothing is accepted without a click.
+  Evidence: `tests/test-gui.mjs` counts the buttons and checks that a request sends nothing.
+- When the last pending task is decided, exactly one message reaches the session; a send cannot be
+  doubled by a second click or by a click during a send; a failed send keeps the decisions and
+  retries with the same message id. Evidence: `tests/test-gui.mjs`, and the mutation check
+  recorded in the pull request that adds it, where each of these guarantees is broken on purpose
+  and the harness fails.
+- `npm test`, the type-check against the real 2.6.7 declarations and `eval/evaluate.sh` pass.
+  Evidence: `eval/results/`, CI.
 
 ## Non-goals
 
-What this project deliberately does not do.
+- No server, TUI or web part; nothing for OpenCode Web, which ignores external GUI packages.
+- No automatic acceptance, no "accept all", no timeout that decides for the user.
+- No changes to the servers' configuration, to the streetcats server, or to Rob's other plugins.
+- No task editing in the panel: the agent owns the list; the person only decides.
+- No synchronization of tasks between Desktop profiles: they live in the store of the Desktop that
+  received them.
 
 ## Evaluation plan
 
-- Objective checks: what `eval/evaluate.sh` runs.
-- Judgment rubric: what `eval/criteria.md` scores.
-- Promotion target and deploy owner: `opencode-plugin`.
+- Objective checks: `eval/evaluate.sh` runs `scripts/test.sh`, which runs the four suites with
+  Node: the contract allowlist and its generator, the package and the manifest against the
+  release's schema, the model, and the GUI harness. With `OPENCODE_DTS` set to the release's
+  `opencode.d.ts`, it also type-checks the scripts against them.
+- Judgment rubric: what `eval/criteria.md` scores. The look of the tab and of the picker row can
+  only be judged on a real Desktop, which this host does not have.
+- Promotion target and deploy owner: `opencode-plugin`. Rob installs the four `gui/` files in his
+  Desktop's plugin folder (see `README.md` and `deploy/manifest.yaml`) and verifies there.
 
 ## Stage history
 
-Record stage changes, releases, and deployment outcomes here.
+- 2026-12-23: `idea` to `lab`. The scaffold was created; the plugin, its tests and its docs were
+  built on branch `feat/tasks-panel` and opened for review. Not yet evaluated on a real Desktop.
