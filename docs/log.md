@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-24
+* **Windows install**: a `scripts/install-windows.ps1` script downloads a release tag and points a directory junction at its `gui/` folder; the README documents the script, package route, and manual folder fallback.
 * **A pill and a notification**: version 0.1.1 adds a composer pill that shows the count of pending tasks above the composer and opens the tab on a click, and is nothing when no task is pending; and a system notification, raised only by a request that stores a new pending task, whose key names the session and the tasks added. Both are mock-tested only; see [decisions.md](decisions.md) and the README's Verification section.
 ## 2026-12-23
 * **Desktop verification**: first live pass on a Windows OpenCode Desktop (plugin host contract 1.23) confirmed the Tasks picker row, the submitted list, Accept and Reject clicks, the queued decision messages and `tasks_clear`; see README.md § Verification. The pending count, empty state, restart persistence, early Send decisions footer and send-failure retry remain mock-host coverage so far.
