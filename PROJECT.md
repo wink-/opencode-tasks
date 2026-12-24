@@ -8,7 +8,7 @@ x-lab-stage: lab
 x-lab-target: "opencode-plugin"
 x-lab-victory: "A Tasks tab appears once in Desktop's side-panel picker with its pending count; an agent submits, reads and clears tasks through three MCP tools; every task is decided by a click; each batch of decisions reaches the agent exactly once as a queued message; npm test, the type-check against the real declarations and lab eval pass, and Rob sees the panel work on his Desktop"
 x-lab-created: "2026-12-23T20:19:31Z"
-x-lab-updated: "2026-12-24T00:20:00Z"
+x-lab-updated: "2026-12-24T01:15:13Z"
 ---
 
 # opencode-tasks
@@ -86,3 +86,6 @@ servers and wants a task list in the panel picker beside Review, Browser and Ter
   decision messages and `tasks_clear`. See README.md § Verification.
 - 2026-12-24: The pending indicator (a composer pill and a notification), version 0.1.1, built on
   branch `feat/tasks-indicator` and mock-tested; a live Desktop pass is pending.
+- 2026-12-24: Version 0.1.2 fixes the Windows installer script to download the four `gui/` files
+  directly instead of extracting the repository archive (Windows cannot extract `eval/results/`
+  names containing `:`). Plugin behaviour is unchanged from 0.1.1.
