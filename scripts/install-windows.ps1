@@ -6,7 +6,7 @@
 # Desktop loads the plugin from the junction. Update by running the script with a new -Ref,
 # then restarting Desktop (or Reload in Settings > Extensions > Plugins).
 param(
-  [string]$Ref = "v0.1.2",
+  [string]$Ref = "v0.1.3",
   [string]$Root = "$env:LOCALAPPDATA\opencode-tasks",
   [string]$PluginsDir = "$env:APPDATA\rune-opencode\plugins",
   [switch]$Force

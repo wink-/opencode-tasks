@@ -8,7 +8,7 @@ x-lab-stage: lab
 x-lab-target: "opencode-plugin"
 x-lab-victory: "A Tasks tab appears once in Desktop's side-panel picker with its pending count; an agent submits, reads and clears tasks through three MCP tools; every task is decided by a click; each batch of decisions reaches the agent exactly once as a queued message; npm test, the type-check against the real declarations and lab eval pass, and Rob sees the panel work on his Desktop"
 x-lab-created: "2026-12-23T20:19:31Z"
-x-lab-updated: "2026-12-24T01:15:13Z"
+x-lab-updated: "2026-12-24T19:15:32Z"
 ---
 
 # opencode-tasks
@@ -36,9 +36,10 @@ servers and wants a task list in the panel picker beside Review, Browser and Ter
 
 ## Victory criteria
 
-- In Desktop's side-panel picker, **Tasks** appears once, beside Review, with `N pending` once
-  there are tasks; it opens as a tab of the session's side region. Evidence: verified live on a
-  Windows OpenCode Desktop (plugin host contract 1.23) on 2026-12-23; see README.md § Verification.
+- In Desktop's side-panel picker, **Tasks** appears once, beside Review, labeled `Tasks (N)` with
+  the pending count once there are tasks; it opens as a tab of the session's side region. Evidence:
+  the row was verified live on 2026-12-23; the `Tasks (N)` label is verified by the mock host and
+  awaits its first live pass on 0.1.3; see README.md § Verification.
 - `tasks_request` stores 1 to 20 tasks, returns at once and opens the panel; a refused call changes
   nothing. Evidence: `tests/test-gui.mjs`, `tests/test-model.mjs`.
 - Every pending task shows **Accept** and **Reject**; nothing is accepted without a click.
@@ -89,3 +90,7 @@ servers and wants a task list in the panel picker beside Review, Browser and Ter
 - 2026-12-24: Version 0.1.2 fixes the Windows installer script to download the four `gui/` files
   directly instead of extracting the repository archive (Windows cannot extract `eval/results/`
   names containing `:`). Plugin behaviour is unchanged from 0.1.1.
+- 2026-12-24: Version 0.1.3 puts the pending count in the picker row's label (`Tasks (N)`),
+  replacing the single menu item when the routed session's count changes. The composer pill and
+  tab count passed a live Desktop pass on 0.1.2; the notification and the 0.1.3 label await a
+  live pass.

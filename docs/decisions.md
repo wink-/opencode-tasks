@@ -11,17 +11,23 @@ status: draft
 ## One picker row, through a menu item
 
 **Decision.** The panel registers with `launcher: false` and one `session.panel` menu item carries
-its picker row, its opened state and its count.
+its picker row and its opened state. The row's title is `Tasks`, or `Tasks (N)` when the routed
+session has N pending: the host takes a menu item's title as a fixed string, and its `+` menu
+shows only the title, so the plugin withdraws and adds the item again when the count changes.
 
 **Why.** The host builds the side panel's picker from two lists: every panel whose `launcher` is
 not `false`, and the plugin's `session.panel` menu items, with nothing that merges them. A
 `launcher: true` panel beside a menu item would be listed twice. The built-in Review panel does it
-this way, and it is the row the picker shows beside Browser, Terminal, Open file and Media.
+this way, and it is the row the picker shows beside Browser, Terminal, Open file and Media. The
+`+` menu draws a menu item's title and shortcut but not its description, so the count has to live
+in the title; the item is re-registered on every store change and every routed-session change.
 
-**Cost.** The New tab view, which lists launcher panels only, does not offer Tasks.
+**Cost.** The New tab view, which lists launcher panels only, does not offer Tasks. Replacing one
+contribution on a count change is a small workaround for a fixed-string title.
 
-**Where it is written.** `ctx.AddPanel` and `ctx.AddMenuItem` in `gui/init.js`; the harness asserts
-`launcher === false`.
+**Where it is written.** `ctx.AddPanel` and `ctx.AddMenuItem` in `gui/init.js`, with `syncMenu`;
+the harness asserts `launcher === false`, one active menu item, and the title on request, decision
+and routed-session changes.
 
 ## Nothing is accepted without a click
 

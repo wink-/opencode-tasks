@@ -30,6 +30,11 @@ const sessions = [
   { id: "ses_3", serverId: "local", directory: "/c", title: "Third session" },
 ]
 let routed = sessions[0]
+const routedChanged = signal()
+function routeTo(session) {
+  routed = session
+  routedChanged.Fire(session)
+}
 let clock = 1000
 const toasts = []
 const opened = [] // every Layout call: [method, panelId, options]
@@ -78,6 +83,7 @@ function createContext() {
         Get(id) { return sessions.find((session) => session.id === id) || null },
         List(options) { return options && options.server === "*" ? sessions.slice() : sessions.filter((session) => session.serverId === "local") },
         Routed: () => routed,
+        RoutedChanged: routedChanged,
       }
     }
     if (name === "Store") {
@@ -142,7 +148,16 @@ function createContext() {
     GetService(name) { return contract.service(name, services(name), site()) },
     AddPanel(spec) { contract.spec("panel", spec, site()); panels.push(spec); return { Withdraw() {} } },
     AddCommand(spec) { contract.spec("command", spec, site()); if (spec.slash) contract.spec("slash", spec.slash, site()); commands.push(spec); return { Withdraw() {} } },
-    AddMenuItem(spec) { contract.spec("menuItemSessionPanel", spec, site()); menuItems.push(spec); return { Withdraw() {} } },
+    AddMenuItem(spec) {
+      contract.spec("menuItemSessionPanel", spec, site())
+      menuItems.push(spec)
+      return {
+        Withdraw() {
+          const index = menuItems.indexOf(spec)
+          if (index >= 0) menuItems.splice(index, 1)
+        },
+      }
+    },
     AddMcpTool(spec) {
       contract.spec("mcpTool", spec, site())
       if (spec.name === "tasks_request") {
@@ -203,9 +218,13 @@ assert.equal(panel.launcher, false, "the picker row comes from the menu item; a 
 assert.equal(typeof panel.tabTitle, "function")
 assert.equal(typeof panel.render, "function")
 assert.equal(first.menuItems.length, 1)
-const item = first.menuItems[0]
-assert.deepEqual([item.menu, item.id, item.title, item.icon, item.order], ["session.panel", "tasks", "Tasks", "circle-check", 12])
-for (const member of ["opened", "detail", "run"]) assert.equal(typeof item[member], "function", `the menu item ${member}()`)
+const menu = () => {
+  assert.equal(first.menuItems.length, 1, "one picker row: a replaced item withdraws the last")
+  return first.menuItems[0]
+}
+assert.deepEqual([menu().menu, menu().id, menu().title, menu().icon, menu().order], ["session.panel", "tasks", "Tasks", "circle-check", 12])
+for (const member of ["opened", "run"]) assert.equal(typeof menu()[member], "function", `the menu item ${member}()`)
+assert.equal(menu().detail, undefined, "the count is in the title, not a description")
 assert.equal(first.commands.length, 1)
 const command = first.commands[0]
 assert.equal(command.requiresSession, true)
@@ -253,9 +272,9 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.deepEqual(buttons(tree), [], "no button, no footer, no helper text")
   assert.equal(tree.children.filter(Boolean).length, 1, "the empty state alone")
   assert.equal(panel.tabTitle("ses_1"), "Tasks")
-  assert.equal(item.detail("ses_1"), null)
-  assert.equal(item.opened("ses_1"), false)
-  assert.equal(item.when, undefined, "offered in every session")
+  assert.equal(menu().title, "Tasks", "no pending tasks: the picker row carries no count")
+  assert.equal(menu().opened("ses_1"), false)
+  assert.equal(menu().when, undefined, "offered in every session")
 }
 
 // --- a request adds items and opens the panel -----------------------------------------------------------
@@ -270,8 +289,12 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.equal(requests.length, 0, "a request sends nothing")
   assert.deepEqual(state(first, "ses_1").items.map((i) => [i.id, i.status, i.sent]), [["fix-login", "pending", false], ["write-tests", "pending", false]])
   assert.equal(panel.tabTitle("ses_1"), "Tasks (2)")
-  assert.equal(item.detail("ses_1"), "2 pending")
-  assert.equal(item.opened("ses_1"), true)
+  assert.equal(menu().title, "Tasks (2)", "the picker row carries the count in parentheses")
+  assert.equal(menu().opened("ses_1"), true)
+  routeTo(sessions[1])
+  assert.equal(menu().title, "Tasks", "another routed session with nothing pending drops the count")
+  routeTo(sessions[0])
+  assert.equal(menu().title, "Tasks (2)", "and switching back restores it")
 
   let tree = render(first, "ses_1")
   assert.deepEqual(texts(tree).slice(0, 3), ["Fix the login", "The button does nothing", "Write tests"])
@@ -292,6 +315,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.ok(texts(tree).includes("Not sent yet."), "the footer says plainly that the decision has not gone")
   assert.equal(button(tree, "tasks-fix-login-accept"), undefined, "a decided item asks no more")
   assert.equal(panel.tabTitle("ses_1"), "Tasks (1)", "the count is of pending items")
+  assert.equal(menu().title, "Tasks (1)")
 
   // The button sends the one decision, queued, to the session's server.
   button(tree, "tasks-send").props.onPress()
@@ -321,7 +345,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.equal(body.text, "Tasks decisions: Rejected: write-tests Write tests.")
   assert.notEqual(body.id, requests[0][2].id, "another batch, another message")
   assert.equal(panel.tabTitle("ses_1"), "Tasks")
-  assert.equal(item.detail("ses_1"), null)
+  assert.equal(menu().title, "Tasks", "no pending items left: the count leaves the title")
   assert.deepEqual(state(first, "ses_1").items.map((i) => i.sent), [true, true], "decided items stay listed, marked sent, until the agent clears them")
 }
 
@@ -591,17 +615,17 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
 
 // --- the command and the menu item ------------------------------------------------------------------------
 {
-  routed = sessions[1]
-  assert.equal(item.opened("ses_2"), true, "opened by the request above")
+  routeTo(sessions[1])
+  assert.equal(menu().opened("ses_2"), true, "opened by the request above")
   command.run()
   assert.deepEqual(opened.at(-1), ["TogglePanel", "tasks", { sessionId: "ses_2" }])
-  assert.equal(item.opened("ses_2"), false, "toggled closed")
+  assert.equal(menu().opened("ses_2"), false, "toggled closed")
   command.run()
-  assert.equal(item.opened("ses_2"), true, "and open again")
-  item.run("ses_1")
+  assert.equal(menu().opened("ses_2"), true, "and open again")
+  menu().run("ses_1")
   assert.deepEqual(opened.at(-1), ["OpenPanel", "tasks", { sessionId: "ses_1" }])
-  assert.equal(item.opened("ses_1"), true)
-  item.run()
+  assert.equal(menu().opened("ses_1"), true)
+  menu().run()
   assert.deepEqual(opened.at(-1), ["OpenPanel", "tasks", { sessionId: "ses_2" }], "without an id, the routed session")
 }
 
