@@ -62,6 +62,10 @@ module.exports = plugin.defineWindow((ctx) => {
 
   const tasks = Store.SessionValue("tasks", model.defaultState())
   const refresh = ctx.CreateSignal()
+  // The panel picker's Tasks row is one menu item; its title is fixed at registration in the
+  // host, so it is withdrawn and added again when the routed session's pending count changes.
+  let menuTitle = null
+  let menuHandle = null
   // Per session, while its decisions are on their way: the guard against a second send.
   const inFlight = new Map()
   // Per session, when its last attempt failed: the footer then offers a retry.
@@ -226,26 +230,35 @@ module.exports = plugin.defineWindow((ctx) => {
     },
   })
 
-  // The panel picker's Tasks row, beside Review, Browser, Terminal, Open file and Media: a tick
-  // while the tab is open, the count of pending items once there are any.
-  ctx.AddMenuItem({
-    menu: "session.panel",
-    id: PANEL,
-    title: "Tasks",
-    icon: "circle-check",
-    order: 12,
-    opened(sid) {
-      return Layout.PanelState(PANEL, sid) !== "closed"
-    },
-    detail(sid) {
-      const n = pending(sid)
-      return n > 0 ? `${n} pending` : null
-    },
-    run(sid) {
-      const target = typeof sid === "string" && sid !== "" ? sid : routedId()
-      if (target) open(target)
-    },
-  })
+  // The panel picker's Tasks row, beside Review, Browser, Terminal, Open file and Media: `Tasks`
+  // with the pending count in its label, `Tasks (N)`, once there are any; a tick while the tab
+  // is open. The host takes the title as a fixed string, so the one row is replaced when the
+  // routed session's count changes (a store change or a switch of routed session).
+  function syncMenu() {
+    const sid = routedId()
+    const n = sid ? pending(sid) : 0
+    const title = n > 0 ? `Tasks (${n})` : "Tasks"
+    if (title === menuTitle) return
+    if (menuHandle) menuHandle.Withdraw()
+    menuTitle = title
+    menuHandle = ctx.AddMenuItem({
+      menu: "session.panel",
+      id: PANEL,
+      title,
+      icon: "circle-check",
+      order: 12,
+      opened(sid) {
+        return Layout.PanelState(PANEL, sid) !== "closed"
+      },
+      run(sid) {
+        const target = typeof sid === "string" && sid !== "" ? sid : routedId()
+        if (target) open(target)
+      },
+    })
+  }
+  syncMenu()
+  tasks.Changed.Connect(syncMenu)
+  Sessions.RoutedChanged.Connect(syncMenu)
 
   ctx.AddCommand({
     id: "toggle",

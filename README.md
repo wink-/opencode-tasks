@@ -26,7 +26,8 @@ declarations). It has no server, TUI or web part.
 ## What you see
 
 - **In the side panel's picker** (the list that offers Review, Browser, Terminal, Open file and
-  Media): one row, **Tasks**, with `N pending` once there are any, and a tick while the tab is open.
+  Media): one row, **Tasks** — `Tasks (N)` with the pending count in its label once there are
+  any — and a tick while the tab is open.
 - **As a tab** of the session's side region, titled `Tasks`, or `Tasks (N)` with N pending.
 - **Above the composer** of a session with pending tasks: a small pill, `1 task pending` or
   `N tasks pending`, that opens the Tasks tab when clicked. With no pending tasks there is no pill.
@@ -51,14 +52,14 @@ server.
 ### Windows, installer script (recommended)
 
 Requires PowerShell 5.1 or later on Windows; Git is not needed. The script downloads the four
-`gui/` files from a tag (default `v0.1.2`) of the public repository, keeps them under
+`gui/` files from a tag (default `v0.1.3`) of the public repository, keeps them under
 `%LOCALAPPDATA%\opencode-tasks\<tag>\gui\`, and makes
 `%APPDATA%\rune-opencode\plugins\opencode-tasks` a directory junction to that folder.
 
 ```powershell
 $script = Join-Path $env:TEMP "install-opencode-tasks.ps1"
-Invoke-WebRequest "https://raw.githubusercontent.com/wink-/opencode-tasks/v0.1.2/scripts/install-windows.ps1" -OutFile $script
-& $script -Ref v0.1.2
+Invoke-WebRequest "https://raw.githubusercontent.com/wink-/opencode-tasks/v0.1.3/scripts/install-windows.ps1" -OutFile $script
+& $script -Ref v0.1.3
 ```
 
 The script prints the version and the SHA-256 of the four files, and moves an existing real
@@ -71,9 +72,9 @@ follow the link) and delete `%LOCALAPPDATA%\opencode-tasks` if wanted.
 ### Package route
 
 When the app's own server (rather than a window attached to a remote server) loads the plugin, it
-can be installed like any OpenCode package: add `github:wink-/opencode-tasks#v0.1.2` to the global
+can be installed like any OpenCode package: add `github:wink-/opencode-tasks#v0.1.3` to the global
 `~/.config/opencode/opencode.jsonc` on the Desktop machine, or run
-`opencode plugin add github:wink-/opencode-tasks#v0.1.2`. Settings > Extensions > Plugins lists it
+`opencode plugin add github:wink-/opencode-tasks#v0.1.3`. Settings > Extensions > Plugins lists it
 when the app's own server is selected. A window attached to a remote server uses the installer
 script or manual folder route above.
 
@@ -144,14 +145,15 @@ the folder route and enabled with `server-write`.
   status, `sent: true` and `unsent: 0`.
 - **Clear.** `tasks_clear({ resolvedOnly: true })` removed the decided items and `tasks_status`
   returned an empty list.
-- **Covered by the mock host, not yet live-clicked.** The pending count on the picker and tab,
-  the empty state, persistence across a Desktop restart, the early **Send decisions** footer and
-  the send-failure retry are exercised by `tests/test-gui.mjs`; the footer and retry have not been
-  clicked on a live Desktop.
-- **New in 0.1.1, mock-tested only.** The composer pill (nothing when no task is pending; the count
-  when there is; a click opens the tab) and the notification (its payload, the cases that stay
-  quiet, its key) are exercised by `tests/test-gui.mjs` against a mock. Neither has been seen on a
-  live Desktop: the pill's look, and when and how Desktop shows the notification, await a live pass.
+- **Second live pass, 2026-12-24 (v0.1.2):** the composer pill appeared above the composer with
+  the pending count (`2 tasks pending`), and the Tasks tab title showed `Tasks (2)`.
+- **Covered by the mock host, not yet live-clicked.** The empty state, persistence across a
+  Desktop restart, the early **Send decisions** footer and the send-failure retry are exercised
+  by `tests/test-gui.mjs`; the footer and retry have not been clicked on a live Desktop.
+- **New in 0.1.1 / 0.1.3, mock-tested only.** The notification (its payload, the cases that stay
+  quiet, its key) is exercised by `tests/test-gui.mjs` against a mock; its live display awaits a
+  live pass. The picker row's `Tasks (N)` label (re-registered when the routed session's count
+  changes) is exercised by the mock host; the first live look at it awaits a pass on 0.1.3.
 
 ## Limitations
 

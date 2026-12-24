@@ -1,6 +1,7 @@
 # Documentation Update Log
 
 ## 2026-12-24
+* **Picker count in the label**: version 0.1.3 changes the `session.panel` menu item's title to `Tasks (N)` when the routed session has pending tasks, withdrawing and re-adding the one row on store or routed-session changes; the composer pill and tab count passed a live pass on 0.1.2.
 * **Windows installer fix**: version 0.1.2 changes `scripts/install-windows.ps1` to download the four `gui/` files from the requested tag directly instead of extracting the repository archive (whose `eval/results/` names contain `:` and fail to extract on Windows), keeping the staging, swap and junction flow.
 * **Windows install**: a `scripts/install-windows.ps1` script downloads a release tag and points a directory junction at its `gui/` folder; the README documents the script, package route, and manual folder fallback.
 * **A pill and a notification**: version 0.1.1 adds a composer pill that shows the count of pending tasks above the composer and opens the tab on a click, and is nothing when no task is pending; and a system notification, raised only by a request that stores a new pending task, whose key names the session and the tasks added. Both are mock-tested only; see [decisions.md](decisions.md) and the README's Verification section.

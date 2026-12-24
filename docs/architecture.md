@@ -53,7 +53,9 @@ user ──Accept / Reject──▶ gui/panel.js ──▶ decide() ──▶ Se
   meanwhile wait for the next batch. The acknowledgement marks `sent` only a task that still holds
   the decision the batch carried. See [decisions](decisions.md).
 - **Refreshing.** Every store change and every send outcome fires the plugin's signal; the tab's
-  render is memoized on that signal's version and the store's, as is the tab title.
+  render is memoized on that signal's version and the store's, as is the tab title. The picker
+  row's contribution is replaced when the routed session's pending count changes, so its title
+  reads `Tasks (N)`, or `Tasks` at zero.
 - **Attention.** A composer pill (`AddComposerPill`) answers `null` unless the session has pending
   tasks; then it shows `N tasks pending`, and a click opens the tab. It reads the store, so it
   changes with every request, decision and clear, in any window. A request that stores a new
@@ -76,8 +78,11 @@ user ──Accept / Reject──▶ gui/panel.js ──▶ decide() ──▶ Se
 - 2026-12-23: first live pass on a Windows OpenCode Desktop (plugin host contract 1.23) verified the
   picker row, the submitted list, Accept and Reject clicks, the queued decision messages and
   `tasks_clear`. See `README.md` § Verification.
-- Verified only in the mock host so far: the pending count on the picker and tab, the empty state,
-  restart persistence, the early Send decisions footer, and the send-failure retry.
+- 2026-12-24: second live pass (v0.1.2) saw the composer pill above the composer and the tab title
+  `Tasks (2)`.
+- Verified only in the mock host so far: the notification's live display, the `Tasks (N)` picker
+  label of 0.1.3, the empty state, restart persistence, the early Send decisions footer, and the
+  send-failure retry.
 
 # Open questions
 
