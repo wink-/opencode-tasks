@@ -26,11 +26,9 @@ $gui = Join-Path $dest "gui"
 
 New-Item -ItemType Directory -Force -Path $Root | Out-Null
 
-if ($Force -and (Test-Path -LiteralPath $dest)) {
-  Remove-Item -LiteralPath $dest -Recurse -Force
-}
-
-if (!(Test-Path -LiteralPath (Join-Path $gui "plugin.toml"))) {
+if ($Force -or !(Test-Path -LiteralPath (Join-Path $gui "plugin.toml"))) {
+  # Download, extract and validate in staging first; the installed directory stays untouched
+  # until the replacement is complete, so a failed download cannot break a live junction.
   $zip = Join-Path $env:TEMP "opencode-tasks-$safe.zip"
   $extract = Join-Path $Root "extract-$safe"
   Write-Host "Downloading $url"
@@ -42,8 +40,27 @@ if (!(Test-Path -LiteralPath (Join-Path $gui "plugin.toml"))) {
     Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName "gui\plugin.toml") } |
     Select-Object -First 1
   if ($null -eq $found) { throw "The downloaded archive did not contain gui/plugin.toml" }
-  if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
-  Move-Item -LiteralPath $found.FullName -Destination $dest
+  foreach ($file in "plugin.toml", "init.js", "model.js", "panel.js") {
+    if (!(Test-Path -LiteralPath (Join-Path $found.FullName "gui\$file"))) {
+      throw "Missing $file in the downloaded archive"
+    }
+  }
+  if (Test-Path -LiteralPath $dest) {
+    $old = "$dest.old-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+    Move-Item -LiteralPath $dest -Destination $old
+    try {
+      Move-Item -LiteralPath $found.FullName -Destination $dest
+      Remove-Item -LiteralPath $old -Recurse -Force
+    } catch {
+      if (Test-Path -LiteralPath $old) {
+        if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
+        Move-Item -LiteralPath $old -Destination $dest
+      }
+      throw
+    }
+  } else {
+    Move-Item -LiteralPath $found.FullName -Destination $dest
+  }
   Remove-Item -LiteralPath $extract -Recurse -Force
 }
 
