@@ -48,7 +48,36 @@ config of Desktop's own local server, or a copy of this repository's `gui/` fold
 Desktop's plugin folder. A window attached to a remote server never loads GUI plugins from that
 server.
 
-### Windows, folder route
+### Windows, installer script (recommended)
+
+Requires PowerShell 5.1 or later on Windows; Git is not needed. The script downloads the repository
+archive for a tag (default `v0.1.1`), keeps it under `%LOCALAPPDATA%\opencode-tasks\<tag>\`, and
+makes `%APPDATA%\rune-opencode\plugins\opencode-tasks` a directory junction to its `gui\`
+folder.
+
+```powershell
+$script = Join-Path $env:TEMP "install-opencode-tasks.ps1"
+Invoke-WebRequest "https://raw.githubusercontent.com/wink-/opencode-tasks/v0.1.1/scripts/install-windows.ps1" -OutFile $script
+& $script -Ref v0.1.1
+```
+
+The script prints the version and the SHA-256 of the four files, and moves an existing real
+plugin folder aside to `opencode-tasks.backup-<time>`. To update later, run the newer script with
+the new tag, then restart Desktop or click Reload; for example `& $script -Ref v0.1.2`. To
+uninstall, remove the junction with
+`cmd /c rmdir "$env:APPDATA\rune-opencode\plugins\opencode-tasks"` (not `Remove-Item`, which can
+follow the link) and delete `%LOCALAPPDATA%\opencode-tasks` if wanted.
+
+### Package route
+
+When the app's own server (rather than a window attached to a remote server) loads the plugin, it
+can be installed like any OpenCode package: add `github:wink-/opencode-tasks#v0.1.1` to the global
+`~/.config/opencode/opencode.jsonc` on the Desktop machine, or run
+`opencode plugin add github:wink-/opencode-tasks#v0.1.1`. Settings > Extensions > Plugins lists it
+when the app's own server is selected. A window attached to a remote server uses the installer
+script or manual folder route above.
+
+### Windows, manual folder route
 
 `<data>` is `%APPDATA%\rune-opencode`. The folder is
 `%APPDATA%\rune-opencode\plugins\opencode-tasks\`, holding exactly the four files of `gui/`:
