@@ -43,6 +43,9 @@ const SPECS = {
   mcpTool: "McpToolSpec",
   openPanel: "OpenPanelOptions",
   serverRequest: "ServerRequestOptions",
+  composerPill: "ComposerPillSpec",
+  composerPillView: "ComposerPillView",
+  notification: "NotificationSpec",
 }
 // `plugin.toml` values: the enumerations a manifest may use, from the same declarations.
 const MANIFEST_ENUMS = ["StoreScope", "Capability", "Platform", "Channel"]

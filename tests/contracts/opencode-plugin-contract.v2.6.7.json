@@ -85,7 +85,10 @@
     "menuItemSessionPanel": "SessionPanelMenuItemSpec",
     "mcpTool": "McpToolSpec",
     "openPanel": "OpenPanelOptions",
-    "serverRequest": "ServerRequestOptions"
+    "serverRequest": "ServerRequestOptions",
+    "composerPill": "ComposerPillSpec",
+    "composerPillView": "ComposerPillView",
+    "notification": "NotificationSpec"
   },
   "interfaces": {
     "AppService": {
@@ -242,6 +245,41 @@
         "Changed"
       ],
       "literals": {}
+    },
+    "ComposerPillSpec": {
+      "members": [
+        "id",
+        "order",
+        "show",
+        "renderMenu",
+        "run"
+      ],
+      "literals": {
+        "order": {
+          "strings": [],
+          "number": true
+        }
+      }
+    },
+    "ComposerPillView": {
+      "members": [
+        "label",
+        "icon",
+        "tone",
+        "title",
+        "rows"
+      ],
+      "literals": {
+        "tone": {
+          "strings": [
+            "success",
+            "warning",
+            "danger",
+            "accent"
+          ],
+          "number": false
+        }
+      }
     },
     "ComposerService": {
       "members": [
@@ -462,6 +500,27 @@
         "Changed"
       ],
       "literals": {}
+    },
+    "NotificationSpec": {
+      "members": [
+        "id",
+        "title",
+        "body",
+        "sessionId",
+        "server",
+        "variant",
+        "sound",
+        "onClick"
+      ],
+      "literals": {
+        "variant": {
+          "strings": [
+            "default",
+            "error"
+          ],
+          "number": false
+        }
+      }
     },
     "NotificationsService": {
       "members": [

@@ -1,8 +1,8 @@
 // Tasks: a task list an agent submits for explicit acceptance in the session's side panel.
 //
 // One tab per session in the side region (`AddPanel`), offered once in the panel picker through
-// its `session.panel` menu item, with the count of pending items; a command for the palette and
-// `/tasks`; and three tools on the client `rune` MCP server: `tasks_request`, `tasks_status`
+// its `session.panel` menu item, with the count of pending items; a pill above the composer of a
+// session with pending tasks; a command for the palette and `/tasks`; and three tools on the client `rune` MCP server: `tasks_request`, `tasks_status`
 // and `tasks_clear`. Decisions go back to the agent as one queued prompt per batch, with a
 // message id that is stable for the batch, so a retry never sends a second message.
 //
@@ -58,6 +58,7 @@ module.exports = plugin.defineWindow((ctx) => {
   const Toast = ctx.GetService("Toast")
   const Server = ctx.GetService("Server")
   const System = ctx.GetService("System")
+  const Notifications = ctx.GetService("Notifications")
 
   const tasks = Store.SessionValue("tasks", model.defaultState())
   const refresh = ctx.CreateSignal()
@@ -185,6 +186,28 @@ module.exports = plugin.defineWindow((ctx) => {
     failed: failedSend,
   }
 
+  // Above the composer of a session with pending tasks: a pill that says how many, and opens the
+  // panel when clicked. With none it is nothing: `show` answers null, and the composer keeps its
+  // own height. It reads the store, so it changes with every request, decision and clear, in
+  // every window; the plugin's signal is read too, so a send's outcome redraws it as well.
+  ctx.AddComposerPill({
+    id: PANEL,
+    order: 12,
+    show(props) {
+      const sid = props ? props.sessionId : ""
+      if (!sid) return null
+      refresh.Version()
+      const count = pending(sid)
+      if (count === 0) return null
+      const label = model.pillLabel(count)
+      return { label, icon: "circle-check", tone: "warning", title: `Open the Tasks panel: ${label}` }
+    },
+    run(props) {
+      const sid = props ? props.sessionId : ""
+      if (sid) open(sid)
+    },
+  })
+
   ctx.AddPanel({
     id: PANEL,
     title: "Tasks",
@@ -251,6 +274,16 @@ module.exports = plugin.defineWindow((ctx) => {
       save(sid, result.state)
       open(sid)
       const tally = model.counts(result.state)
+      // Only what is new asks for attention: a request that only updates stored tasks, or adds
+      // nothing pending, is quiet. A notification that fails is no reason to fail the request.
+      if (result.added.length > 0 && tally.pending > 0) {
+        const session = sessionById(sid)
+        try {
+          Notifications.Notify(model.notification(sid, tally.pending, result.added, session ? session.serverId : undefined))
+        } catch (error) {
+          console.warn("[tasks] could not notify", error instanceof Error ? error.message : String(error))
+        }
+      }
       return {
         sessionId: sid,
         state: tally.pending > 0 ? "pending" : "decided",

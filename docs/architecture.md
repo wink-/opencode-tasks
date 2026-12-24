@@ -26,7 +26,7 @@ user ──Accept / Reject──▶ gui/panel.js ──▶ decide() ──▶ Se
 
 | Component | Responsibility | Location |
 | --- | --- | --- |
-| Entry | Registers the panel, its picker row, the command and the three tools; sends decisions | `gui/init.js` |
+| Entry | Registers the panel, its picker row, the composer pill, the command and the three tools; sends decisions; raises the notification | `gui/init.js` |
 | Model | Pure functions: validation, upsert, decisions, batches, the message and its id | `gui/model.js` |
 | Panel | Draws the tab: the items, their buttons, and the footer while a decision waits | `gui/panel.js` |
 | Manifest | id, name, version, the contract, the `server-write` capability, the session store | `gui/plugin.toml` |
@@ -54,6 +54,13 @@ user ──Accept / Reject──▶ gui/panel.js ──▶ decide() ──▶ Se
   the decision the batch carried. See [decisions](decisions.md).
 - **Refreshing.** Every store change and every send outcome fires the plugin's signal; the tab's
   render is memoized on that signal's version and the store's, as is the tab title.
+- **Attention.** A composer pill (`AddComposerPill`) answers `null` unless the session has pending
+  tasks; then it shows `N tasks pending`, and a click opens the tab. It reads the store, so it
+  changes with every request, decision and clear, in any window. A request that stores a new
+  pending task raises one notification (`Notifications.Notify`): title, the count of pending tasks,
+  the session and its server so that a click opens the session, and an `id` naming the session and
+  the tasks added, which lets the host drop a repeat. Nothing else notifies. See
+  [decisions](decisions.md).
 
 # Boundaries
 

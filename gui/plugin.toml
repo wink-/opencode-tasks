@@ -1,6 +1,6 @@
 id = "opencode-tasks"
 name = "Tasks"
-version = "0.1.0"
+version = "0.1.1"
 contract = "1.22"
 description = "A task list an agent submits for explicit acceptance in the session's side panel."
 capabilities = ["server-write"]

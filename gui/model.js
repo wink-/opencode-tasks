@@ -294,6 +294,53 @@ function acknowledge(state, outbox, now) {
   return { state: { items, outbox: null }, sent }
 }
 
+/** "1 task" or "3 tasks". */
+function plural(count, word) {
+  return `${count} ${word}${count === 1 ? "" : "s"}`
+}
+
+/** What the composer pill says for a count of pending tasks. */
+function pillLabel(pending) {
+  return `${plural(pending, "task")} pending`
+}
+
+/** What the notification says under its title. */
+function notificationBody(pending) {
+  return `${plural(pending, "task")} pending in the Tasks panel`
+}
+
+function hex8(value) {
+  return (`00000000${value.toString(16)}`).slice(-8)
+}
+
+/** 16 hex characters of a string: two 32-bit hashes with different seeds. */
+function digest(text) {
+  return hex8(hash(text, 0x811c9dc5)) + hex8(hash(text, 0x9e3779b9))
+}
+
+/**
+ * The notification's deduplication key: the session, and the tasks the request added. The host
+ * drops a repeat of an id, so asking for the same tasks again is quiet, and a request that adds
+ * other tasks is not. The session and the added tasks are hashed, so the key stays short.
+ */
+function notificationId(sessionId, added) {
+  // The list as JSON: a comma inside an id cannot then read as two tasks.
+  const key = JSON.stringify([sessionId, added.slice().sort()])
+  return `opencode-tasks:${sessionId}:${digest(key)}`
+}
+
+/**
+ * The notification a request raises: it names the session, and its server when that is known,
+ * so a click opens the session. Only the request raises one: a decision or a clear is quiet.
+ * @param {string[]} added
+ */
+function notification(sessionId, pending, added, server) {
+  /** @type {any} */
+  const spec = { id: notificationId(sessionId, added), title: "Tasks need your acceptance", body: notificationBody(pending), sessionId }
+  if (typeof server === "string" && server !== "") spec.server = server
+  return spec
+}
+
 /** What names a batch of decisions, so a retry of the same batch is known to be the same. */
 function batchKey(items) {
   return items.map((item) => `${item.id}:${item.status}`).join("|")
@@ -365,4 +412,9 @@ module.exports = {
   batchKey,
   decisionsMessage,
   messageId,
+  plural,
+  pillLabel,
+  notificationBody,
+  notificationId,
+  notification,
 }

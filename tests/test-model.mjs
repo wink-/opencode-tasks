@@ -274,4 +274,40 @@ assert.equal(model.slug("Éé 42"), "42")
 assert.equal(model.slug("!!!"), "task")
 assert.equal(model.slug("a".repeat(60)), "a".repeat(28))
 
+// --- the pill and the notification ------------------------------------------------------------------------
+assert.equal(model.plural(1, "task"), "1 task")
+assert.equal(model.plural(3, "task"), "3 tasks")
+assert.equal(model.pillLabel(1), "1 task pending")
+assert.equal(model.pillLabel(3), "3 tasks pending")
+assert.equal(model.notificationBody(1), "1 task pending in the Tasks panel")
+assert.equal(model.notificationBody(3), "3 tasks pending in the Tasks panel")
+// The key names the session and the tasks added, whatever their order; another session or other
+// tasks give another.
+const noteId = model.notificationId("ses_1", ["a", "b"])
+assert.match(noteId, /^opencode-tasks:ses_1:[0-9a-f]{16}$/)
+assert.equal(model.notificationId("ses_1", ["b", "a"]), noteId, "the order of the tasks does not matter")
+assert.notEqual(model.notificationId("ses_2", ["a", "b"]), noteId)
+assert.notEqual(model.notificationId("ses_1", ["a", "b", "c"]), noteId)
+assert.notEqual(model.notificationId("ses_1", ["a"]), model.notificationId("ses_1", ["b"]))
+assert.notEqual(model.notificationId("ses_1", ["a"]), model.notificationId("ses_1", ["ab"]))
+assert.notEqual(model.notificationId("ses_1", ["a,b"]), model.notificationId("ses_1", ["a", "b"]), "a comma in an id cannot forge another batch's key")
+const keys = new Set()
+for (let i = 0; i < 2000; i++) keys.add(model.notificationId("ses_1", [`t${i}`]))
+assert.equal(keys.size, 2000, "two thousand single-task batches, two thousand keys")
+const added = ["b", "a"]
+model.notificationId("ses_1", added)
+assert.deepEqual(added, ["b", "a"], "the caller's list is not reordered")
+// The notification itself: the session, and its server when that is known, so a click opens the session.
+assert.deepEqual(model.notification("ses_1", 2, ["a", "b"], "local"), {
+  id: noteId,
+  title: "Tasks need your acceptance",
+  body: "2 tasks pending in the Tasks panel",
+  sessionId: "ses_1",
+  server: "local",
+})
+const withoutServer = model.notification("ses_1", 1, ["a"], undefined)
+assert.deepEqual(withoutServer, { id: model.notificationId("ses_1", ["a"]), title: "Tasks need your acceptance", body: "1 task pending in the Tasks panel", sessionId: "ses_1" })
+assert.equal(Object.hasOwn(withoutServer, "server"), false)
+assert.equal(Object.hasOwn(model.notification("ses_1", 1, ["a"], ""), "server"), false)
+
 console.log("model tests passed")

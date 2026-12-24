@@ -72,6 +72,49 @@ before the retry changes nothing; that a task made anew under the same id is not
 the old decision's answer; that a new window retries the batch that did not get through; the
 Conflict read as sent; and that a click during a send sends nothing.
 
+## A pill that is nothing when nothing is pending
+
+**Decision.** The composer pill's `show` returns `null` unless the session has pending tasks, and
+then the count, with a click that opens the tab.
+
+**Why.** The picker row and the tab title carry the count, but neither is in sight while the user
+writes: the pill sits above the composer, where the next message is typed. A pill that stayed for
+an empty or fully decided list would be chrome for nothing, and would take the composer's height;
+`null` leaves the composer as it was. The count is the pending one, the number the picker and the
+title show, so the three never disagree. The click opens the tab rather than a menu: the panel is
+the only thing to do with a pending task.
+
+**What was rejected.** A pill with a menu of the tasks (`renderMenu`): the panel already lists
+them, with the buttons. A pill for decided-but-unsent tasks: the panel's footer is for that.
+
+**Where it is written.** `ctx.AddComposerPill` in `gui/init.js`, `pillLabel` in `gui/model.js`.
+The harness checks `null`, the label for one task and for many, the count after a decision and
+after a clear, the session the pill belongs to, and that a click opens the tab.
+
+## Only a request asks for attention
+
+**Decision.** `tasks_request` raises a system notification when it stores at least one new pending
+task. A decision, a send, a clear, a refused call and a request that only updates stored tasks
+never do. The notification's `id` names the session and the tasks added.
+
+**Why.** A notification is for the user being away from the window ("when the window is not in
+front", as the declarations say), and the moment that matters is work arriving. A click on Accept
+or Reject is the user's own action: notifying of it would be noise. The id lets the host drop a
+repeat, so an agent that sends the same list twice, or two windows that both learn of it, give
+one alert, while a request that adds other tasks is new and alerts again. The body counts every
+pending task, not only the new ones, because that is what waits for the user. It names the session
+and its server, so a click opens the session. A notification that fails is logged and dropped: the
+request has succeeded, and must say so.
+
+**What was rejected.** Notifying on every request: an agent updating titles between decisions
+would ping each time. Notifying on a decision: the user has just made it. A key without the added
+tasks: a second batch would be silenced by the first.
+
+**Where it is written.** `notification` and `notificationId` in `gui/model.js`, and the end of the
+`tasks_request` call in `gui/init.js`. The harness checks the payload, the quiet cases, a repeat, a
+later batch, a subagent's call, a session the app does not hold, and that over the whole run there
+is one notification for each request that added a pending task.
+
 ## A per-session store, in Desktop
 
 **Decision.** Tasks live in `Store.SessionValue("tasks")`, kept by Desktop for each session.
