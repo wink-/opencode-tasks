@@ -9,7 +9,7 @@ function loadCommonJS(rel, resolveImport) {
   const code = readFileSync(file, "utf8")
   const module = { exports: {} }
   const fn = new vm.Script(`(function (module, exports, require, task, console) {\n${code}\n})`, { filename: file }).runInThisContext()
-  fn(module, module.exports, resolveImport, globalThis.__tasksHarnessTask, { log() {}, warn: console.warn, error: console.error })
+  fn(module, module.exports, resolveImport, globalThis.__tasksHarnessTask, { log() {}, warn: (...parts) => warns.push(parts.join(" ")), error: console.error })
   return module.exports
 }
 
@@ -20,16 +20,23 @@ function loadCommonJS(rel, resolveImport) {
 // declares. A permissive mock is how a plugin passes here and does nothing in the app.
 const contract = loadContract()
 const plain = (value) => JSON.parse(JSON.stringify(value))
+// What the plugin warns about. A notification that fails is warned of and swallowed, so that a
+// request never fails for it; in the harness that must never have happened.
+const warns = []
 
 const sessions = [
   { id: "ses_1", serverId: "local", directory: "/a", title: "First session" },
   { id: "ses_2", serverId: "streetcats", directory: "/b", title: "Remote session" },
+  { id: "ses_3", serverId: "local", directory: "/c", title: "Third session" },
 ]
 let routed = sessions[0]
 let clock = 1000
 const toasts = []
 const opened = [] // every Layout call: [method, panelId, options]
 const requests = [] // every Server.RequestAsync call: [method, path, body, options]
+const notifications = [] // every Notifications.Notify call: the spec
+// Every tasks_request call so far that stored a new pending task: the calls that should notify.
+let addedRequests = 0
 const panelState = new Map() // `${panelId}|${sessionId}` -> "open" | "closed"
 let respond = () => ({ ok: true, status: 200, json: {} })
 const spawned = []
@@ -64,6 +71,7 @@ function createContext() {
   const commands = []
   const menuItems = []
   const tools = []
+  const pills = []
   const services = (name) => {
     if (name === "Sessions") {
       return {
@@ -115,6 +123,11 @@ function createContext() {
         EncodeUri: (text) => encodeURIComponent(text),
       }
     }
+    if (name === "Notifications") {
+      return {
+        Notify(spec) { contract.spec("notification", spec, site()); notifications.push(plain(spec)) },
+      }
+    }
     if (name === "System") return { Now: () => clock, RandomId: () => `id-${Math.random()}` }
     throw new Error(`missing service ${name}`)
   }
@@ -130,9 +143,22 @@ function createContext() {
     AddPanel(spec) { contract.spec("panel", spec, site()); panels.push(spec); return { Withdraw() {} } },
     AddCommand(spec) { contract.spec("command", spec, site()); if (spec.slash) contract.spec("slash", spec.slash, site()); commands.push(spec); return { Withdraw() {} } },
     AddMenuItem(spec) { contract.spec("menuItemSessionPanel", spec, site()); menuItems.push(spec); return { Withdraw() {} } },
-    AddMcpTool(spec) { contract.spec("mcpTool", spec, site()); tools.push(spec); return { Withdraw() {} } },
+    AddMcpTool(spec) {
+      contract.spec("mcpTool", spec, site())
+      if (spec.name === "tasks_request") {
+        const call = spec.call
+        spec.call = (args, context) => {
+          const out = call(args, context)
+          if (out && out.added.length > 0 && out.counts.pending > 0) addedRequests++
+          return out
+        }
+      }
+      tools.push(spec)
+      return { Withdraw() {} }
+    },
+    AddComposerPill(spec) { contract.spec("composerPill", spec, site()); pills.push(spec); return { Withdraw() {} } },
   }
-  return { ctx: contract.context(base, "gui/init.js"), panels, commands, menuItems, tools, store }
+  return { ctx: contract.context(base, "gui/init.js"), panels, commands, menuItems, tools, pills, store }
 }
 
 const ui = new Proxy({}, {
@@ -154,10 +180,11 @@ const ui = new Proxy({}, {
   },
 })
 
+const model = loadCommonJS("../gui/model.js", () => { throw new Error("the model requires nothing") })
 const resolvePlugin = (id) => {
   if (id === "@opencode/plugin") return { defineWindow: (setup) => ({ __setup: setup }) }
   if (id === "@opencode/ui") return ui
-  if (id === "./model") return loadCommonJS("../gui/model.js", () => { throw new Error("the model requires nothing") })
+  if (id === "./model") return model
   if (id === "./panel") return loadCommonJS("../gui/panel.js", resolvePlugin)
   throw new Error(`unexpected require ${id}`)
 }
@@ -185,6 +212,16 @@ assert.equal(command.requiresSession, true)
 assert.equal(command.bind, undefined, "no default keybind: it would take a shortcut from the user")
 assert.deepEqual(command.slash, { name: "tasks" })
 assert.deepEqual(first.tools.map((tool) => tool.name), ["tasks_request", "tasks_status", "tasks_clear"])
+// The composer pill: one, registered once. What it hands back is checked against the view's contract.
+assert.equal(first.pills.length, 1)
+assert.equal(first.pills[0].id, "tasks")
+assert.equal(typeof first.pills[0].show, "function")
+assert.equal(typeof first.pills[0].run, "function")
+assert.equal(first.pills[0].renderMenu, undefined, "no menu: a click runs `run`")
+function pillView(context, props) {
+  const view = context.pills[0].show(props)
+  return view ? contract.spec("composerPillView", view, "tests/test-gui.mjs") : view
+}
 const tool = (name) => first.tools.find((entry_) => entry_.name === name)
 for (const spec of first.tools) {
   assert.equal(spec.inputSchema.type, "object", `${spec.name}: its arguments are an object`)
@@ -568,6 +605,110 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.deepEqual(opened.at(-1), ["OpenPanel", "tasks", { sessionId: "ses_2" }], "without an id, the routed session")
 }
 
+// --- the composer pill: nothing unless tasks are pending, the count when they are, and a way in ----------------
+{
+  const props = { sessionId: "ses_3", directory: "/c" }
+  assert.equal(pillView(first, props), null, "no pending tasks: no pill")
+  tool("tasks_request").call({ items: [{ id: "p1", title: "One" }] }, as("ses_3"))
+  assert.deepEqual(pillView(first, props), {
+    label: "1 task pending",
+    icon: "circle-check",
+    tone: "warning",
+    title: "Open the Tasks panel: 1 task pending",
+  })
+  tool("tasks_request").call({ items: [{ id: "p2", title: "Two" }, { id: "p3", title: "Three" }] }, as("ses_3"))
+  assert.equal(pillView(first, props).label, "3 tasks pending")
+  button(render(first, "ses_3"), "tasks-p1-accept").props.onPress()
+  assert.equal(pillView(first, props).label, "2 tasks pending", "a decision lowers the count at once")
+  button(render(first, "ses_3"), "tasks-p2-reject").props.onPress()
+  button(render(first, "ses_3"), "tasks-p3-accept").props.onPress()
+  await settled()
+  assert.equal(pillView(first, props), null, "every task decided: no pill, though the tasks are still listed")
+  // A request that only updates the stored tasks, all decided, adds nothing pending.
+  tool("tasks_request").call({ items: [{ id: "p1", title: "One again" }] }, as("ses_3"))
+  assert.equal(pillView(first, props), null)
+  tool("tasks_request").call({ items: [{ id: "p4", title: "Four" }, { id: "p5", title: "Five" }] }, as("ses_3"))
+  tool("tasks_request").call({ items: [{ id: "p1", title: "One once more" }] }, as("ses_3"))
+  assert.equal(pillView(first, props).label, "2 tasks pending", "an update changes nothing")
+  tool("tasks_clear").call({ resolvedOnly: true }, as("ses_3"))
+  assert.equal(pillView(first, props).label, "2 tasks pending", "clearing the decided tasks leaves the pending ones")
+  tool("tasks_clear").call({}, as("ses_3"))
+  assert.equal(pillView(first, props), null, "cleared: no pill")
+  // Another session's tasks are not this session's pill.
+  assert.equal(pillView(first, props), null, "nothing pending here")
+  tool("tasks_request").call({ items: [{ id: "other", title: "Elsewhere" }] }, as("ses_2"))
+  assert.equal(pillView(first, props), null, "a pill is per session")
+  assert.equal(pillView(first, { sessionId: "ses_2", directory: "/b" }).label, "1 task pending")
+  assert.equal(pillView(first, { sessionId: "", directory: "/c" }), null, "no session: no pill")
+  assert.equal(pillView(first, { sessionId: "ses_unknown", directory: "/c" }), null)
+  assert.equal(pillView(first, undefined), null)
+  // A click opens the panel of that session, and nothing else.
+  const openedBefore = opened.length
+  first.pills[0].run(props)
+  assert.deepEqual(opened.slice(openedBefore), [["OpenPanel", "tasks", { sessionId: "ses_3" }]])
+}
+
+// --- the notification: only for what is new and pending, once for a session and a batch ------------------------
+{
+  // Over the whole run so far: one notification for each request that stored a new pending task,
+  // and not one for a decision, a send, a clear, a refusal or a request that only updated tasks.
+  assert.equal(notifications.length, addedRequests, "one notification per request that added a pending task, so far")
+  assert.ok(addedRequests > 5)
+  const before = notifications.length
+  const expectNote = model.notification("ses_3", 2, ["n1", "n2"], "local")
+  tool("tasks_request").call({ items: [{ id: "n1", title: "One" }, { id: "n2", title: "Two" }] }, as("ses_3"))
+  assert.equal(notifications.length, before + 1)
+  assert.deepEqual(notifications.at(-1), expectNote, "the spec is the model's, with the pending count of the whole list")
+  const firstNote = notifications.at(-1)
+  assert.match(firstNote.id, /^opencode-tasks:ses_3:[0-9a-f]{16}$/)
+  assert.deepEqual(firstNote, {
+    id: firstNote.id,
+    title: "Tasks need your acceptance",
+    body: "2 tasks pending in the Tasks panel",
+    sessionId: "ses_3",
+    server: "local",
+  })
+  // The same request again updates the stored tasks and adds nothing: quiet.
+  tool("tasks_request").call({ items: [{ id: "n1", title: "One again" }, { id: "n2", title: "Two" }] }, as("ses_3"))
+  assert.equal(notifications.length, before + 1, "a request that adds nothing does not notify")
+  // A request that adds a task notifies once more, under another key.
+  tool("tasks_request").call({ items: [{ id: "n3", title: "Three" }] }, as("ses_3"))
+  assert.equal(notifications.length, before + 2)
+  assert.equal(notifications.at(-1).body, "3 tasks pending in the Tasks panel")
+  assert.notEqual(notifications.at(-1).id, firstNote.id)
+  // Asking for the first two again, replacing the third: nothing new, so quiet.
+  tool("tasks_request").call({ items: [{ id: "n1", title: "One" }, { id: "n2", title: "Two" }], replace: true }, as("ses_3"))
+  assert.equal(notifications.length, before + 2)
+  // Decisions, their send and a clear are quiet. (The replace above left these two.)
+  assert.deepEqual(state(first, "ses_3").items.map((i) => i.id), ["n1", "n2"])
+  button(render(first, "ses_3"), "tasks-n1-accept").props.onPress()
+  button(render(first, "ses_3"), "tasks-n2-reject").props.onPress()
+  await settled()
+  assert.equal(requests.at(-1)[2].text, "Tasks decisions: Accepted: n1 One. Rejected: n2 Two.", "the decisions were sent")
+  tool("tasks_clear").call({}, as("ses_3"))
+  assert.equal(notifications.length, before + 2, "decisions, their send and clears are quiet")
+  // A subagent's request notifies for the session it works for, on that session's server.
+  const remote = tool("tasks_request").call({ items: [{ id: "remote-note", title: "Remote" }] }, as("ses_sub", "ses_2"))
+  assert.equal(remote.added.length, 1)
+  assert.equal(notifications.length, before + 3)
+  assert.deepEqual(notifications.at(-1), {
+    id: notifications.at(-1).id,
+    title: "Tasks need your acceptance",
+    body: "2 tasks pending in the Tasks panel",
+    sessionId: "ses_2",
+    server: "streetcats",
+  })
+  // A session the app does not hold is still notified, without a server to open.
+  tool("tasks_request").call({ items: [{ id: "ghost", title: "Ghost" }] }, as("ses_ghost"))
+  assert.equal(notifications.length, before + 4)
+  assert.equal(notifications.at(-1).sessionId, "ses_ghost")
+  assert.equal(Object.hasOwn(notifications.at(-1), "server"), false)
+  // A refused request notifies nothing.
+  const held = notifications.length
+  assert.throws(() => tool("tasks_request").call({ items: [] }, as("ses_3")), /at least one item/)
+  assert.equal(notifications.length, held)
+}
+
 // --- a new window loads the same state and sends with the same ids -------------------------------------------
 {
   const second = createContext()
@@ -576,6 +717,9 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.deepEqual(texts(render(second, "ses_1")), texts(render(first, "ses_1")), "the new window draws what the first one does")
   const request = second.tools.find((t) => t.name === "tasks_request").call({ items: [{ id: "again", title: "Again" }] }, as("ses_1"))
   assert.equal(request.added.length, 1)
+  // Its pill reads the same store: what was asked in the first window shows in the second.
+  assert.equal(pillView(second, { sessionId: "ses_1", directory: "/a" }).label, "1 task pending")
 }
 
+assert.equal(warns.filter((line) => line.includes("could not notify")).length, 0, "no notification failed: a spec the guard refused is swallowed by the entry, and would be seen here only")
 console.log(`gui harness tests passed (${contract.label})`)

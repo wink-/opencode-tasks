@@ -133,6 +133,36 @@ interface ServerRequestOptions {
     timeout?: number;
 }
 
+type Tone = "success" | "warning" | "danger";
+
+interface ComposerPillProps {
+    sessionId: string;
+}
+
+interface ComposerPillView {
+    label: string;
+    tone?: Tone;
+    rows?: ComposerPillRow[];
+}
+
+interface ComposerPillRow {
+    id: string;
+    label: string;
+}
+
+interface ComposerPillSpec {
+    id: string;
+    show: (props: ComposerPillProps) => ComposerPillView | null | undefined;
+    run?: (props: ComposerPillProps) => void;
+}
+
+interface NotificationSpec {
+    id?: string;
+    title: string;
+    sessionId?: string;
+    sound?: boolean;
+}
+
 // A type parameter with a default, as the context interfaces have since contract 1.22.
 interface McpToolSpec<TArgs = Record<string, any>, TResult = any> {
     name: string;
@@ -155,13 +185,26 @@ interface WindowContext<TOptions = Record<string, unknown>> {
     AddCommand(spec: CommandSpec): Contribution;
     AddMenuItem(spec: SessionPanelMenuItemSpec): Contribution;
     AddMcpTool<TArgs = Record<string, any>, TResult = any>(spec: McpToolSpec<TArgs, TResult>): Contribution;
+    AddComposerPill(spec: ComposerPillSpec): Contribution;
 }
 `
 {
   const options = {
     minimum: ["box", "row"],
     ui: ["frame", "text", "badge"],
-    specs: { panel: "PanelSpec", panelScoped: "PanelSpecScoped", command: "CommandSpec", slash: "CommandSlash", menuItemSessionPanel: "SessionPanelMenuItemSpec", mcpTool: "McpToolSpec", openPanel: "OpenPanelOptions", serverRequest: "ServerRequestOptions" },
+    specs: {
+      panel: "PanelSpec",
+      panelScoped: "PanelSpecScoped",
+      command: "CommandSpec",
+      slash: "CommandSlash",
+      menuItemSessionPanel: "SessionPanelMenuItemSpec",
+      mcpTool: "McpToolSpec",
+      openPanel: "OpenPanelOptions",
+      serverRequest: "ServerRequestOptions",
+      composerPill: "ComposerPillSpec",
+      composerPillView: "ComposerPillView",
+      notification: "NotificationSpec",
+    },
   }
   const out = extract(FIXTURE, options)
   assert.equal(out.contract, "9.9")
@@ -187,7 +230,11 @@ interface WindowContext<TOptions = Record<string, unknown>> {
   // An alias that follows its use is found.
   assert.deepEqual(out.interfaces.UiBadgeProps.literals.variant, { strings: ["neutral", "success", "danger"], number: false })
   // A type parameter with a default does not hide the interface; its bases' members come first.
-  assert.deepEqual(out.interfaces.WindowContext.members, ["id", "GetService", "AddPanel", "AddCommand", "AddMenuItem", "AddMcpTool"])
+  assert.deepEqual(out.interfaces.WindowContext.members, ["id", "GetService", "AddPanel", "AddCommand", "AddMenuItem", "AddMcpTool", "AddComposerPill"])
+  // A view the plugin hands back, rather than passes in: its tone is a literal union, its icon is not checked here.
+  assert.deepEqual(out.interfaces.ComposerPillView.literals.tone, { strings: ["success", "warning", "danger"], number: false })
+  assert.deepEqual(out.interfaces.ComposerPillSpec.members, ["id", "show", "run"])
+  assert.deepEqual(out.interfaces.NotificationSpec.members, ["id", "title", "sessionId", "sound"])
   assert.deepEqual(out.interfaces.SessionPanelMenuItemSpec.members, ["id", "title", "order", "label", "menu", "opened", "run"])
   assert.deepEqual(out.interfaces.SessionPanelMenuItemSpec.literals.menu, { strings: ["session.panel"], number: false })
   assert.deepEqual(out.interfaces.SessionPanelMenuItemSpec.literals.order, { strings: [], number: true })
@@ -264,6 +311,20 @@ assert.equal(contract.spec("command", command, "gui/init.js"), command)
 assert.equal(contract.spec("slash", command.slash, "gui/init.js").name, "tasks")
 throws(/CommandSlash has no "key"/, () => contract.spec("slash", { name: "tasks", key: "t" }, "gui/init.js"))
 throws(/the allowlist does not cover the "nope" spec/, () => contract.spec("nope", {}, "gui/init.js"))
+// The composer pill, its view, and the notification.
+const pillSpec = { id: "tasks", order: 12, show() {}, run() {} }
+assert.equal(contract.spec("composerPill", pillSpec, "gui/init.js"), pillSpec)
+throws(/ComposerPillSpec has no "when"/, () => contract.spec("composerPill", { ...pillSpec, when() {} }, "gui/init.js"))
+const view = { label: "1 task pending", icon: "circle-check", tone: "warning", title: "Open the Tasks panel: 1 task pending" }
+assert.equal(contract.spec("composerPillView", view, "gui/init.js"), view)
+throws(/composerPillView\.tone must be one of "success", "warning", "danger", "accent", not "info"/, () => contract.spec("composerPillView", { label: "x", tone: "info" }, "gui/init.js"))
+throws(/ComposerPillView has no "text"/, () => contract.spec("composerPillView", { text: "x" }, "gui/init.js"))
+const note = { id: "opencode-tasks:ses_1:0123456789abcdef", title: "Tasks need your acceptance", body: "1 task pending in the Tasks panel", sessionId: "ses_1", server: "local" }
+assert.equal(contract.spec("notification", note, "gui/init.js"), note)
+throws(/notification\.variant must be one of "default", "error", not "info"/, () => contract.spec("notification", { title: "x", variant: "info" }, "gui/init.js"))
+throws(/NotificationSpec has no "message"/, () => contract.spec("notification", { title: "x", message: "y" }, "gui/init.js"))
+assert.equal(typeof contract.service("Notifications", { Notify() {} }, "gui/init.js").Notify, "function")
+throws(/the Notifications service has no "Toast"/, () => contract.service("Notifications", {}, "gui/init.js").Toast)
 // The manifest enumerations, and the services and members the plugin relies on.
 assert.deepEqual(contract.enums.StoreScope.strings, ["global", "session"])
 assert.ok(contract.enums.Capability.strings.includes("server-write"))

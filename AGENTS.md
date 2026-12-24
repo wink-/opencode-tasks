@@ -49,6 +49,13 @@ project-specific instructions for **opencode-tasks**.
 - The panel is offered once in the side-panel picker, through its `session.panel` menu item, and
   registers with `launcher: false`. The host lists launcher panels and menu items side by side
   without merging them; `launcher: true` would list Tasks twice.
+- The composer pill (`ctx.AddComposerPill`) answers `null` unless the session has pending tasks:
+  its count is the pending one, and its click opens the tab. Do not make it a menu, and do not keep
+  it for an empty or a fully decided list.
+- Only `tasks_request` notifies, and only when it stores a new pending task. Keep the
+  notification's `id` naming the session and the tasks added (`model.notificationId`), so that a
+  repeat is quiet and a later batch is not. A notification that fails is logged and swallowed: it
+  must never fail a request.
 - Do not modify, delete, archive, or rename user sessions while testing.
 - The Windows install route copies the four `gui/` files into
   `%APPDATA%\rune-opencode\plugins\opencode-tasks\`; `scripts/lab.sh` prints their SHA-256.

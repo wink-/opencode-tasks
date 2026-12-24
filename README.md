@@ -28,12 +28,18 @@ declarations). It has no server, TUI or web part.
 - **In the side panel's picker** (the list that offers Review, Browser, Terminal, Open file and
   Media): one row, **Tasks**, with `N pending` once there are any, and a tick while the tab is open.
 - **As a tab** of the session's side region, titled `Tasks`, or `Tasks (N)` with N pending.
+- **Above the composer** of a session with pending tasks: a small pill, `1 task pending` or
+  `N tasks pending`, that opens the Tasks tab when clicked. With no pending tasks there is no pill.
 - With no tasks: one quiet line, "No tasks need acceptance."
 - With tasks: a compact list. A pending task shows its title, its detail if it has one, and two
   buttons, **Accept** and **Reject**. A decided task shows **Accepted** or **Rejected**, then
   `Sent` once the decision has reached the agent, and stays listed until the agent clears it.
 - While a decision has not been sent: a footer with a **Send N decisions** button. If a send
   failed, the footer says so and offers **Retry sending N decisions**.
+- **A notification** when a request adds a pending task: "Tasks need your acceptance", with
+  "N tasks pending in the Tasks panel" under it. Desktop shows it when its window is not in front,
+  and a click opens the session. A request that only updates stored tasks never notifies, and
+  neither does a decision or a clear; a request that adds the same tasks again is not shown twice.
 
 ## Install (OpenCode Desktop)
 
@@ -113,6 +119,10 @@ the folder route and enabled with `server-write`.
   the empty state, persistence across a Desktop restart, the early **Send decisions** footer and
   the send-failure retry are exercised by `tests/test-gui.mjs`; the footer and retry have not been
   clicked on a live Desktop.
+- **New in 0.1.1, mock-tested only.** The composer pill (nothing when no task is pending; the count
+  when there is; a click opens the tab) and the notification (its payload, the cases that stay
+  quiet, its key) are exercised by `tests/test-gui.mjs` against a mock. Neither has been seen on a
+  live Desktop: the pill's look, and when and how Desktop shows the notification, await a live pass.
 
 ## Limitations
 
@@ -129,6 +139,10 @@ the folder route and enabled with `server-write`.
   asynchronous: the call returns, and a click sends a queued prompt.
 - **Where tasks live.** In Desktop's store for the session, in the Desktop profile that received
   them. Nothing is written to the server until a decision is sent.
+- **The pill and the notification are new in 0.1.1** and have not been run on a real Desktop. The
+  notification follows Desktop's own rules and the user's notification preferences: it shows when
+  the window is not in front, and the host drops a repeat of the same notification for the same
+  session and tasks.
 - **A send is a turn.** Each batch of decisions is one user prompt with `delivery: "queue"`, so the
   agent sees it when it finishes its current work. A send that fails leaves the decisions in the
   panel and says so; a retry resends the same message under the same id and cannot send the batch

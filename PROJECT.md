@@ -8,7 +8,7 @@ x-lab-stage: lab
 x-lab-target: "opencode-plugin"
 x-lab-victory: "A Tasks tab appears once in Desktop's side-panel picker with its pending count; an agent submits, reads and clears tasks through three MCP tools; every task is decided by a click; each batch of decisions reaches the agent exactly once as a queued message; npm test, the type-check against the real declarations and lab eval pass, and Rob sees the panel work on his Desktop"
 x-lab-created: "2026-12-23T20:19:31Z"
-x-lab-updated: "2026-12-23T23:27:36Z"
+x-lab-updated: "2026-12-24T00:20:00Z"
 ---
 
 # opencode-tasks
@@ -51,6 +51,9 @@ servers and wants a task list in the panel picker beside Review, Browser and Ter
   was not the one sent. Evidence: `tests/test-gui.mjs`, and the mutation check
   recorded in the pull request that adds it, where each of these guarantees is broken on purpose
   and the harness fails.
+- A session with pending tasks shows a composer pill with the count, and nothing otherwise; a click
+  opens the tab. A request that adds a pending task raises one notification, and nothing else does.
+  Evidence: `tests/test-gui.mjs`; a live Desktop pass is still to come.
 - `npm test`, the type-check against the real 2.6.7 declarations and `eval/evaluate.sh` pass.
   Evidence: `eval/results/`, CI, and the live Desktop pass recorded in README.md § Verification.
 
@@ -81,3 +84,5 @@ servers and wants a task list in the panel picker beside Review, Browser and Ter
 - 2026-12-23: First live Desktop verification passed (Windows OpenCode Desktop, plugin host
   contract 1.23): the picker row, the submitted task list, Accept and Reject clicks, the queued
   decision messages and `tasks_clear`. See README.md § Verification.
+- 2026-12-24: The pending indicator (a composer pill and a notification), version 0.1.1, built on
+  branch `feat/tasks-indicator` and mock-tested; a live Desktop pass is pending.

@@ -7,10 +7,7 @@ const ui = require("@opencode/ui")
 const model = require("./model")
 
 const EMPTY = "No tasks need acceptance."
-
-function plural(count, word) {
-  return `${count} ${word}${count === 1 ? "" : "s"}`
-}
+const plural = model.plural
 
 function itemView(view, env, sid, item) {
   const decided = item.status !== "pending"
