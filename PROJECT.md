@@ -8,7 +8,7 @@ x-lab-stage: lab
 x-lab-target: "opencode-plugin"
 x-lab-victory: "A Tasks tab appears once in Desktop's side-panel picker with its pending count; an agent submits, reads and clears tasks through three MCP tools; every task is decided by a click; each batch of decisions reaches the agent exactly once as a queued message; npm test, the type-check against the real declarations and lab eval pass, and Rob sees the panel work on his Desktop"
 x-lab-created: "2026-12-23T20:19:31Z"
-x-lab-updated: "2026-12-28T17:46:16Z"
+x-lab-updated: "2026-12-28T18:08:31Z"
 ---
 
 # opencode-tasks
@@ -98,3 +98,7 @@ servers and wants a task list in the panel picker beside Review, Browser and Ter
   detail, folded again by a second click; Accept and Reject stay outside the press), built on
   branch `feat/task-details-expand`, mock-tested and type-checked against the 2.6.7 declarations.
   A live Desktop pass on the open and folded states is pending.
+- 2026-12-28: Version 0.1.5 fixes the layout of an opened task, seen in the live Desktop pass on
+  0.1.4: the text column may now shrink to nothing and the opened title and detail wrap, so a long
+  line folds inside the panel instead of running past its edge and pushing the buttons out. A live
+  Desktop pass on 0.1.5 is pending.

@@ -766,6 +766,9 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   const pressable = node(tree, "col", "tasks-wide-text").props
   assert.deepEqual([pressable.role, pressable.focusable, pressable.cursor, typeof pressable.onPress], ["button", true, "pointer", "function"], "the text column is a focusable button")
   assert.deepEqual([typeof pressable.label, typeof pressable.help], ["string", "string"], "with a label and a tooltip")
+  assert.deepEqual([pressable.grow, pressable.shrink, pressable.minW], [1, true, 0], "the text column may shrink to nothing, so long text wraps instead of pushing the buttons out")
+  assert.equal(Object.hasOwn(text(tree, "tasks-wide-title").props, "wrap"), false, "closed: the title is left to truncate")
+  assert.equal(Object.hasOwn(text(tree, "tasks-wide-detail").props, "wrap"), false, "closed: the detail is left to its two lines")
   assert.deepEqual(texts(tree).slice(0, 6), [longTitle, longDetail, "Show more ▸", "Write tests", "Show more ▸", "Ship it"], "the list stays compact: each task, then its affordance")
   assert.equal(node(tree, "row", "tasks-wide").props.onPress, undefined, "the row takes no press")
   assert.equal(node(tree, "row", "tasks-wide-side").props.onPress, undefined, "the buttons' column takes no press")
@@ -776,6 +779,8 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.equal(text(tree, "tasks-wide-title").props.truncate, false, "open: the whole title")
   assert.equal(Object.hasOwn(text(tree, "tasks-wide-detail").props, "maxLines"), false, "open: no line limit on the detail")
   assert.equal(text(tree, "tasks-wide-detail").content, longDetail, "open: the whole detail")
+  assert.equal(text(tree, "tasks-wide-title").props.wrap, true, "open: the title wraps")
+  assert.equal(text(tree, "tasks-wide-detail").props.wrap, true, "open: the detail wraps")
   assert.equal(text(tree, "tasks-wide-toggle").content, "Show less ▾", "open: the affordance says less")
   assert.equal(node(tree, "col", "tasks-wide-text").props.label, "Fold this task back", "open: the label follows")
   assert.equal(text(tree, "tasks-narrow-title").props.truncate, true, "one task opened leaves the others closed")

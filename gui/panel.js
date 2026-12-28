@@ -20,19 +20,22 @@ function itemView(view, env, sid, item) {
   // Closed, the task is one line of title and two of detail. A click on its text opens it wide, for
   // the whole title and detail, and a second click folds it; one task opened leaves the others closed.
   const open = env.isExpanded(sid, item.id)
-  const lines = [
-    ui.text(item.title, {
-      key: `${key}-title`,
-      size: 13,
-      weight: decided ? "regular" : "medium",
-      color: decided ? "text-weak" : "text-base",
-      truncate: !open,
-      grow: 1,
-    }),
-  ]
+  // Open, the title and the detail ask to wrap, and the text column may shrink to nothing: without
+  // that a long line ran past the panel's edge and pushed the buttons out of view.
+  const title = /** @type {UiTextProps} */ ({
+    key: `${key}-title`,
+    size: 13,
+    weight: decided ? "regular" : "medium",
+    color: decided ? "text-weak" : "text-base",
+    truncate: !open,
+    grow: 1,
+  })
+  if (open) title.wrap = true
+  const lines = [ui.text(item.title, title)]
   if (item.detail !== undefined) {
     const detail = /** @type {UiTextProps} */ ({ key: `${key}-detail`, size: 12, color: "text-weak" })
-    if (!open) detail.maxLines = 2
+    if (open) detail.wrap = true
+    else detail.maxLines = 2
     lines.push(ui.text(open ? wholeDetail(item.detail) : item.detail, detail))
   }
   lines.push(ui.text(open ? LESS : MORE, { key: `${key}-toggle`, size: 11, color: "text-faint" }))
@@ -74,6 +77,8 @@ function itemView(view, env, sid, item) {
       {
         key: `${key}-text`,
         grow: 1,
+        shrink: true,
+        minW: 0,
         gap: 2,
         onPress: view.Handler(() => env.toggleExpanded(sid, item.id)),
         focusable: true,
