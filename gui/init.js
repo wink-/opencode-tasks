@@ -70,6 +70,19 @@ module.exports = plugin.defineWindow((ctx) => {
   const inFlight = new Map()
   // Per session, when its last attempt failed: the footer then offers a retry.
   const failed = new Map()
+  // Per session and task, for as long as this window holds the plugin: the tasks the user opened
+  // wide by a click on their text. A view of the moment, kept out of the store: nothing to carry
+  // to another window, and nothing for the agent to read.
+  const expanded = new Set()
+  function isExpanded(sid, id) {
+    return expanded.has(`${sid}::${id}`)
+  }
+  function toggleExpanded(sid, id) {
+    const key = `${sid}::${id}`
+    if (expanded.has(key)) expanded.delete(key)
+    else expanded.add(key)
+    refresh.Fire()
+  }
 
   tasks.Changed.Connect(() => refresh.Fire())
 
@@ -188,6 +201,8 @@ module.exports = plugin.defineWindow((ctx) => {
     send,
     sending,
     failed: failedSend,
+    isExpanded,
+    toggleExpanded,
   }
 
   // Above the composer of a session with pending tasks: a pill that says how many, and opens the

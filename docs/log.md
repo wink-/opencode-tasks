@@ -1,5 +1,7 @@
 # Documentation Update Log
 
+## 2026-12-28
+* **Click to expand**: version 0.1.4 opens a task wide on a click of its text, the whole title and detail with a Show more / Show less affordance, and folds it on a second click; Accept and Reject sit outside the press, and which tasks are open lives in the window, not the store. [architecture.md](architecture.md)
 ## 2026-12-24
 * **Picker count in the label**: version 0.1.3 changes the `session.panel` menu item's title to `Tasks (N)` when the routed session has pending tasks, withdrawing and re-adding the one row on store or routed-session changes; the composer pill and tab count passed a live pass on 0.1.2.
 * **Windows installer fix**: version 0.1.2 changes `scripts/install-windows.ps1` to download the four `gui/` files from the requested tag directly instead of extracting the repository archive (whose `eval/results/` names contain `:` and fail to extract on Windows), keeping the staging, swap and junction flow.

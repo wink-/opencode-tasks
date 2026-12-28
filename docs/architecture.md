@@ -28,7 +28,7 @@ user ──Accept / Reject──▶ gui/panel.js ──▶ decide() ──▶ Se
 | --- | --- | --- |
 | Entry | Registers the panel, its picker row, the composer pill, the command and the three tools; sends decisions; raises the notification | `gui/init.js` |
 | Model | Pure functions: validation, upsert, decisions, batches, the message and its id | `gui/model.js` |
-| Panel | Draws the tab: the items, their buttons, and the footer while a decision waits | `gui/panel.js` |
+| Panel | Draws the tab: the items (closed at one line of title and two of detail, or opened wide by a click on their text), their buttons, and the footer while a decision waits | `gui/panel.js` |
 | Manifest | id, name, version, the contract, the `server-write` capability, the session store | `gui/plugin.toml` |
 | Harness | A strict mock host that admits only what the release's declarations define | `tests/contract.mjs`, `tests/test-gui.mjs` |
 | Allowlist | Member names and literal unions of the release's declarations, generated | `tests/contracts/opencode-plugin-contract.v2.6.7.json` |
@@ -53,7 +53,11 @@ user ──Accept / Reject──▶ gui/panel.js ──▶ decide() ──▶ Se
   meanwhile wait for the next batch. The acknowledgement marks `sent` only a task that still holds
   the decision the batch carried. See [decisions](decisions.md).
 - **Refreshing.** Every store change and every send outcome fires the plugin's signal; the tab's
-  render is memoized on that signal's version and the store's, as is the tab title. The picker
+  render is memoized on that signal's version and the store's, as is the tab title.
+  Which tasks are opened wide is kept in the entry, per session and task, for the life of the
+  window, and fires the same signal; it is not in the store, so nothing of it reaches another
+  window or the agent. The text column alone takes the press, as a focusable button with a label
+  and a tooltip; Accept and Reject are its siblings. The picker
   row's contribution is replaced when the routed session's pending count changes, so its title
   reads `Tasks (N)`, or `Tasks` at zero.
 - **Attention.** A composer pill (`AddComposerPill`) answers `null` unless the session has pending

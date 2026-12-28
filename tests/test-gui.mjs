@@ -297,7 +297,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.equal(menu().title, "Tasks (2)", "and switching back restores it")
 
   let tree = render(first, "ses_1")
-  assert.deepEqual(texts(tree).slice(0, 3), ["Fix the login", "The button does nothing", "Write tests"])
+  assert.deepEqual(texts(tree).slice(0, 4), ["Fix the login", "The button does nothing", "Show more ▸", "Write tests"])
   assert.deepEqual(buttons(tree), ["Accept", "Reject", "Accept", "Reject"], "each pending item asks for one of two clicks; there is no Accept all")
   assert.equal(button(tree, "tasks-send"), undefined, "nothing to send yet: no footer")
   assert.equal(texts(tree).some((text) => /accept all|helper|click to/i.test(text)), false)
@@ -743,6 +743,92 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.equal(request.added.length, 1)
   // Its pill reads the same store: what was asked in the first window shows in the second.
   assert.equal(pillView(second, { sessionId: "ses_1", directory: "/a" }).label, "1 task pending")
+}
+
+// --- a click on a task's text opens it wide, and only that task ------------------------------------------
+{
+  const third = createContext()
+  entry.__setup(third.ctx)
+  const longTitle = "Fix the login flow when the session was opened from a deep link with an expired token and a stale draft"
+  const longDetail = "The button does nothing. ".repeat(20).trim()
+  const list = [{ id: "wide", title: longTitle, detail: longDetail }, { id: "narrow", title: "Write tests" }, { id: "brief", title: "Ship it", detail: "One line" }]
+  tool("tasks_request").call({ items: list }, as("ses_9"))
+  const draw = () => render(third, "ses_9")
+  const node = (tree, type, key) => find(tree, type).find((n) => n.props.key === key)
+  const text = (tree, key) => node(tree, "text", key)
+  const pressText = (tree, id) => node(tree, "col", `tasks-${id}-text`).props.onPress()
+
+  // Closed by default: one line of title, two of detail, an affordance, and a pressable text column.
+  let tree = draw()
+  assert.equal(text(tree, "tasks-wide-title").props.truncate, true, "closed: the title is one line")
+  assert.equal(text(tree, "tasks-wide-detail").props.maxLines, 2, "closed: the detail is two lines")
+  assert.equal(text(tree, "tasks-wide-toggle").content, "Show more ▸", "closed: the affordance says more")
+  const pressable = node(tree, "col", "tasks-wide-text").props
+  assert.deepEqual([pressable.role, pressable.focusable, pressable.cursor, typeof pressable.onPress], ["button", true, "pointer", "function"], "the text column is a focusable button")
+  assert.deepEqual([typeof pressable.label, typeof pressable.help], ["string", "string"], "with a label and a tooltip")
+  assert.deepEqual(texts(tree).slice(0, 6), [longTitle, longDetail, "Show more ▸", "Write tests", "Show more ▸", "Ship it"], "the list stays compact: each task, then its affordance")
+  assert.equal(node(tree, "row", "tasks-wide").props.onPress, undefined, "the row takes no press")
+  assert.equal(node(tree, "row", "tasks-wide-side").props.onPress, undefined, "the buttons' column takes no press")
+
+  // One click opens that task: the whole title, the whole detail, the affordance says less.
+  pressText(tree, "wide")
+  tree = draw()
+  assert.equal(text(tree, "tasks-wide-title").props.truncate, false, "open: the whole title")
+  assert.equal(Object.hasOwn(text(tree, "tasks-wide-detail").props, "maxLines"), false, "open: no line limit on the detail")
+  assert.equal(text(tree, "tasks-wide-detail").content, longDetail, "open: the whole detail")
+  assert.equal(text(tree, "tasks-wide-toggle").content, "Show less ▾", "open: the affordance says less")
+  assert.equal(node(tree, "col", "tasks-wide-text").props.label, "Fold this task back", "open: the label follows")
+  assert.equal(text(tree, "tasks-narrow-title").props.truncate, true, "one task opened leaves the others closed")
+  assert.equal(text(tree, "tasks-brief-detail").props.maxLines, 2)
+  assert.equal(text(tree, "tasks-narrow-toggle").content, "Show more ▸")
+
+  // A store update redraws the list and keeps what was opened.
+  tool("tasks_request").call({ items: [...list, { id: "late", title: "Added later" }] }, as("ses_9"))
+  tree = draw()
+  assert.equal(text(tree, "tasks-wide-title").props.truncate, false, "an opened task stays open across a store update")
+  assert.equal(text(tree, "tasks-late-title").props.truncate, true, "and a task added since is closed")
+
+  // A second click folds it.
+  pressText(tree, "wide")
+  tree = draw()
+  assert.equal(text(tree, "tasks-wide-title").props.truncate, true, "a second click folds the task")
+  assert.equal(text(tree, "tasks-wide-detail").props.maxLines, 2)
+  assert.equal(text(tree, "tasks-wide-toggle").content, "Show more ▸")
+
+  // Accept and Reject decide without opening or folding.
+  const sentBefore = requests.length
+  button(tree, "tasks-brief-accept").props.onPress()
+  tree = draw()
+  assert.ok(texts(tree).includes("Accepted"), "Accept decided the task")
+  assert.equal(text(tree, "tasks-brief-title").props.truncate, true, "and did not open it")
+  assert.equal(text(tree, "tasks-brief-toggle").content, "Show more ▸")
+  button(tree, "tasks-narrow-reject").props.onPress()
+  tree = draw()
+  assert.ok(texts(tree).includes("Rejected"), "Reject decided the task")
+  assert.equal(text(tree, "tasks-narrow-title").props.truncate, true, "and did not open it")
+  assert.equal(requests.length, sentBefore, "with a task still pending, nothing was sent")
+
+  // A decided task opens too, and folds again.
+  pressText(tree, "brief")
+  tree = draw()
+  assert.equal(text(tree, "tasks-brief-title").props.truncate, false, "a decided task opens")
+  assert.equal(Object.hasOwn(text(tree, "tasks-brief-detail").props, "maxLines"), false)
+  assert.equal(text(tree, "tasks-brief-toggle").content, "Show less ▾")
+  pressText(tree, "brief")
+  tree = draw()
+  assert.equal(text(tree, "tasks-brief-title").props.truncate, true, "and folds again")
+  assert.ok(texts(tree).includes("Accepted"), "still showing its decision")
+
+  // A detail longer than 1000 characters, as an older store may hold, is cut to 1000 and marked.
+  const held = store.get("ses_9")
+  store.set("ses_9", { ...held, items: held.items.map((item) => (item.id === "late" ? { ...item, detail: "x".repeat(1200) } : item)) })
+  pressText(draw(), "late")
+  assert.equal(text(draw(), "tasks-late-detail").content.length, 1001, "1000 characters and a mark")
+
+  // What is open belongs to one window: a new one draws the same tasks closed.
+  const fourth = createContext()
+  entry.__setup(fourth.ctx)
+  assert.equal(text(render(fourth, "ses_9"), "tasks-late-title").props.truncate, true, "a new window starts closed")
 }
 
 assert.equal(warns.filter((line) => line.includes("could not notify")).length, 0, "no notification failed: a spec the guard refused is swallowed by the entry, and would be seen here only")

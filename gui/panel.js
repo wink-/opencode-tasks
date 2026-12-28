@@ -7,24 +7,35 @@ const ui = require("@opencode/ui")
 const model = require("./model")
 
 const EMPTY = "No tasks need acceptance."
+const MORE = "Show more ▸"
+const LESS = "Show less ▾"
+// A detail is at most 1000 characters by the tool's schema; an older stored one is cut to that, with a mark.
+const DETAIL_LIMIT = 1000
+const wholeDetail = (detail) => (detail.length > DETAIL_LIMIT ? `${detail.slice(0, DETAIL_LIMIT)}…` : detail)
 const plural = model.plural
 
 function itemView(view, env, sid, item) {
   const decided = item.status !== "pending"
   const key = `tasks-${item.id}`
+  // Closed, the task is one line of title and two of detail. A click on its text opens it wide, for
+  // the whole title and detail, and a second click folds it; one task opened leaves the others closed.
+  const open = env.isExpanded(sid, item.id)
   const lines = [
     ui.text(item.title, {
       key: `${key}-title`,
       size: 13,
       weight: decided ? "regular" : "medium",
       color: decided ? "text-weak" : "text-base",
-      truncate: true,
+      truncate: !open,
       grow: 1,
     }),
   ]
   if (item.detail !== undefined) {
-    lines.push(ui.text(item.detail, { key: `${key}-detail`, size: 12, color: "text-weak", maxLines: 2 }))
+    const detail = /** @type {UiTextProps} */ ({ key: `${key}-detail`, size: 12, color: "text-weak" })
+    if (!open) detail.maxLines = 2
+    lines.push(ui.text(open ? wholeDetail(item.detail) : item.detail, detail))
   }
+  lines.push(ui.text(open ? LESS : MORE, { key: `${key}-toggle`, size: 11, color: "text-faint" }))
   // A pending item asks for a click on one of two buttons; a decided one shows what was decided
   // and whether that has reached the agent.
   const side = decided
@@ -57,7 +68,22 @@ function itemView(view, env, sid, item) {
         }),
       ]
   return ui.row({ key, w: "full", gap: 10, px: 12, py: 8, align: "start" }, [
-    ui.col({ key: `${key}-text`, grow: 1, gap: 2 }, lines),
+    // The text alone takes the click. The buttons are its siblings, not its children, so Accept and
+    // Reject decide without opening or folding the task.
+    ui.col(
+      {
+        key: `${key}-text`,
+        grow: 1,
+        gap: 2,
+        onPress: view.Handler(() => env.toggleExpanded(sid, item.id)),
+        focusable: true,
+        role: "button",
+        cursor: "pointer",
+        label: open ? "Fold this task back" : "Show the whole of this task",
+        help: open ? "Fold the task back to one line of title and two of detail" : "Show the whole title and detail of this task",
+      },
+      lines,
+    ),
     ui.row({ key: `${key}-side`, gap: 8, align: "center", shrink: false }, side),
   ])
 }
