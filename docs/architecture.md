@@ -58,6 +58,8 @@ user ──Accept / Reject──▶ gui/panel.js ──▶ decide() ──▶ Se
   window, and fires the same signal; it is not in the store, so nothing of it reaches another
   window or the agent. The text column alone takes the press, as a focusable button with a label
   and a tooltip; Accept and Reject are its siblings. The picker
+  Each task shows the time it was added, `Added <time>`, through the host's `I18n` service
+  (`I18n.Date(ms, "monthDayTime")`); a task stored without a time shows none.
   row's contribution is replaced when the routed session's pending count changes, so its title
   reads `Tasks (N)`, or `Tasks` at zero.
 - **Attention.** A composer pill (`AddComposerPill`) answers `null` unless the session has pending

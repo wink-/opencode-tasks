@@ -59,6 +59,7 @@ module.exports = plugin.defineWindow((ctx) => {
   const Server = ctx.GetService("Server")
   const System = ctx.GetService("System")
   const Notifications = ctx.GetService("Notifications")
+  const I18n = ctx.GetService("I18n")
 
   const tasks = Store.SessionValue("tasks", model.defaultState())
   const refresh = ctx.CreateSignal()
@@ -82,6 +83,12 @@ module.exports = plugin.defineWindow((ctx) => {
     if (expanded.has(key)) expanded.delete(key)
     else expanded.add(key)
     refresh.Fire()
+  }
+
+  // A task's time as the host writes dates, for a stored time that is one; a task stored without a
+  // time (an older one, at 0) shows none, never 1970.
+  function formatTime(ms) {
+    return typeof ms === "number" && Number.isFinite(ms) && ms > 0 ? I18n.Date(ms, "monthDayTime") : ""
   }
 
   tasks.Changed.Connect(() => refresh.Fire())
@@ -203,6 +210,7 @@ module.exports = plugin.defineWindow((ctx) => {
     failed: failedSend,
     isExpanded,
     toggleExpanded,
+    formatTime,
   }
 
   // Above the composer of a session with pending tasks: a pill that says how many, and opens the
