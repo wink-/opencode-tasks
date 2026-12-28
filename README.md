@@ -35,6 +35,9 @@ declarations). It has no server, TUI or web part.
 - With tasks: a compact list. A pending task shows its title, its detail if it has one, and two
   buttons, **Accept** and **Reject**. A decided task shows **Accepted** or **Rejected**, then
   `Sent` once the decision has reached the agent, and stays listed until the agent clears it.
+- A task's text opens it wide: click it for the whole title and detail, then **Show less ▾**
+  folds it back. Closed, a task is one line of title and two of detail, with **Show more ▸**.
+  **Accept** and **Reject** sit beside the text and never open or fold it.
 - While a decision has not been sent: a footer with a **Send N decisions** button. If a send
   failed, the footer says so and offers **Retry sending N decisions**.
 - **A notification** when a request adds a pending task: "Tasks need your acceptance", with
