@@ -134,6 +134,8 @@ function createContext() {
         Notify(spec) { contract.spec("notification", spec, site()); notifications.push(plain(spec)) },
       }
     }
+    // The host's date formatting, as a fixed string: the time shown is the one stored, in the style asked for.
+    if (name === "I18n") return { Date: (ms, style) => `mock-date(${ms},${style})` }
     if (name === "System") return { Now: () => clock, RandomId: () => `id-${Math.random()}` }
     throw new Error(`missing service ${name}`)
   }
@@ -297,7 +299,8 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.equal(menu().title, "Tasks (2)", "and switching back restores it")
 
   let tree = render(first, "ses_1")
-  assert.deepEqual(texts(tree).slice(0, 4), ["Fix the login", "The button does nothing", "Show more ▸", "Write tests"])
+  const added = (id) => `Added mock-date(${state(first, "ses_1").items.find((i) => i.id === id).createdAt},monthDayTime)`
+  assert.deepEqual(texts(tree).slice(0, 5), ["Fix the login", "The button does nothing", "Show more ▸", added("fix-login"), "Write tests"])
   assert.deepEqual(buttons(tree), ["Accept", "Reject", "Accept", "Reject"], "each pending item asks for one of two clicks; there is no Accept all")
   assert.equal(button(tree, "tasks-send"), undefined, "nothing to send yet: no footer")
   assert.equal(texts(tree).some((text) => /accept all|helper|click to/i.test(text)), false)
@@ -752,6 +755,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   const longTitle = "Fix the login flow when the session was opened from a deep link with an expired token and a stale draft"
   const longDetail = "The button does nothing. ".repeat(20).trim()
   const list = [{ id: "wide", title: longTitle, detail: longDetail }, { id: "narrow", title: "Write tests" }, { id: "brief", title: "Ship it", detail: "One line" }]
+  const requestedAt = clock
   tool("tasks_request").call({ items: list }, as("ses_9"))
   const draw = () => render(third, "ses_9")
   const node = (tree, type, key) => find(tree, type).find((n) => n.props.key === key)
@@ -769,7 +773,15 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.deepEqual([pressable.grow, pressable.shrink, pressable.minW], [1, true, 0], "the text column may shrink to nothing, so long text wraps instead of pushing the buttons out")
   assert.equal(Object.hasOwn(text(tree, "tasks-wide-title").props, "wrap"), false, "closed: the title is left to truncate")
   assert.equal(Object.hasOwn(text(tree, "tasks-wide-detail").props, "wrap"), false, "closed: the detail is left to its two lines")
-  assert.deepEqual(texts(tree).slice(0, 6), [longTitle, longDetail, "Show more ▸", "Write tests", "Show more ▸", "Ship it"], "the list stays compact: each task, then its affordance")
+  const addedTime = (tree, id) => text(tree, `tasks-${id}-time`)
+  const addedText = (id) => `Added mock-date(${state(first, "ses_9").items.find((i) => i.id === id).createdAt},monthDayTime)`
+  const firstTime = addedText("wide")
+  assert.equal(firstTime, `Added mock-date(${requestedAt},monthDayTime)`, "the tasks were stored at the clock they were requested at")
+  for (const id of ["wide", "narrow", "brief"]) assert.equal(addedTime(tree, id).content, firstTime, `${id}: its time as the host formats it, in the monthDayTime style`)
+  assert.deepEqual([node(tree, "row", "tasks-wide-meta").props.justify, node(tree, "row", "tasks-wide-meta").props.w], ["between", "full"], "the affordance and the time sit at the two ends of one line")
+  assert.equal(node(tree, "row", "tasks-wide-meta").props.onPress, undefined, "that line takes no press of its own")
+  assert.deepEqual(node(tree, "row", "tasks-wide-meta").children.map((child) => child.props.key), ["tasks-wide-toggle", "tasks-wide-time"], "the affordance and the time are that row's two children")
+  assert.deepEqual(texts(tree).slice(0, 6), [longTitle, longDetail, "Show more ▸", addedText("wide"), "Write tests", "Show more ▸"], "the list stays compact: each task, its affordance and its time")
   assert.equal(node(tree, "row", "tasks-wide").props.onPress, undefined, "the row takes no press")
   assert.equal(node(tree, "row", "tasks-wide-side").props.onPress, undefined, "the buttons' column takes no press")
 
@@ -777,6 +789,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   pressText(tree, "wide")
   tree = draw()
   assert.equal(text(tree, "tasks-wide-title").props.truncate, false, "open: the whole title")
+  assert.equal(addedTime(tree, "wide").content, addedText("wide"), "the time stays while open")
   assert.equal(Object.hasOwn(text(tree, "tasks-wide-detail").props, "maxLines"), false, "open: no line limit on the detail")
   assert.equal(text(tree, "tasks-wide-detail").content, longDetail, "open: the whole detail")
   assert.equal(text(tree, "tasks-wide-title").props.wrap, true, "open: the title wraps")
@@ -788,10 +801,13 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.equal(text(tree, "tasks-narrow-toggle").content, "Show more ▸")
 
   // A store update redraws the list and keeps what was opened.
+  clock += 1000
   tool("tasks_request").call({ items: [...list, { id: "late", title: "Added later" }] }, as("ses_9"))
   tree = draw()
   assert.equal(text(tree, "tasks-wide-title").props.truncate, false, "an opened task stays open across a store update")
   assert.equal(text(tree, "tasks-late-title").props.truncate, true, "and a task added since is closed")
+  assert.equal(addedTime(tree, "wide").content, firstTime, "an update does not rewrite the time a task was added")
+  assert.equal(addedTime(tree, "late").content, `Added mock-date(${clock},monthDayTime)`, "and a task added since shows the new time")
 
   // A second click folds it.
   pressText(tree, "wide")
@@ -799,6 +815,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.equal(text(tree, "tasks-wide-title").props.truncate, true, "a second click folds the task")
   assert.equal(text(tree, "tasks-wide-detail").props.maxLines, 2)
   assert.equal(text(tree, "tasks-wide-toggle").content, "Show more ▸")
+  assert.equal(addedTime(tree, "wide").content, firstTime, "and stays when it is folded")
 
   // Accept and Reject decide without opening or folding.
   const sentBefore = requests.length
@@ -823,6 +840,13 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   tree = draw()
   assert.equal(text(tree, "tasks-brief-title").props.truncate, true, "and folds again")
   assert.ok(texts(tree).includes("Accepted"), "still showing its decision")
+
+  // A task stored without a time shows none: nothing of 1970.
+  const heldZero = store.get("ses_9")
+  store.set("ses_9", { ...heldZero, items: heldZero.items.map((item) => (item.id === "late" ? { ...item, createdAt: 0 } : item)) })
+  tree = draw()
+  assert.equal(node(tree, "text", "tasks-late-time"), undefined, "a task stored with createdAt 0 shows no time")
+  assert.equal(texts(tree).some((line) => line.startsWith("Added mock-date(0")), false)
 
   // A detail longer than 1000 characters, as an older store may hold, is cut to 1000 and marked.
   const held = store.get("ses_9")

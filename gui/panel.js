@@ -38,7 +38,12 @@ function itemView(view, env, sid, item) {
     else detail.maxLines = 2
     lines.push(ui.text(open ? wholeDetail(item.detail) : item.detail, detail))
   }
-  lines.push(ui.text(open ? LESS : MORE, { key: `${key}-toggle`, size: 11, color: "text-faint" }))
+  // One line under the text: the affordance at the left, and the time the task was added at the right,
+  // when the task stores one. It takes no press of its own: the click stays on the text column.
+  const meta = [ui.text(open ? LESS : MORE, { key: `${key}-toggle`, size: 11, color: "text-faint" })]
+  const when = env.formatTime(item.createdAt)
+  if (when !== "") meta.push(ui.text(`Added ${when}`, { key: `${key}-time`, size: 11, color: "text-faint" }))
+  lines.push(ui.row({ key: `${key}-meta`, w: "full", gap: 8, justify: "between" }, meta))
   // A pending item asks for a click on one of two buttons; a decided one shows what was decided
   // and whether that has reached the agent.
   const side = decided

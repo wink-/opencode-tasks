@@ -38,6 +38,8 @@ declarations). It has no server, TUI or web part.
 - A task's text opens it wide: click it for the whole title and detail, then **Show less ▾**
   folds it back. Closed, a task is one line of title and two of detail, with **Show more ▸**.
   **Accept** and **Reject** sit beside the text and never open or fold it.
+- Each task shows when it was added, as `Added Dec 28, 6:20 PM`, at the right of the line under
+  its text; it is the time the agent's request stored, and a task stored without one shows none.
 - While a decision has not been sent: a footer with a **Send N decisions** button. If a send
   failed, the footer says so and offers **Retry sending N decisions**.
 - **A notification** when a request adds a pending task: "Tasks need your acceptance", with
@@ -55,19 +57,19 @@ server.
 ### Windows, installer script (recommended)
 
 Requires PowerShell 5.1 or later on Windows; Git is not needed. The script downloads the four
-`gui/` files from a tag (default `v0.1.5`) of the public repository, keeps them under
+`gui/` files from a tag (default `v0.1.6`) of the public repository, keeps them under
 `%LOCALAPPDATA%\opencode-tasks\<tag>\gui\`, and makes
 `%APPDATA%\rune-opencode\plugins\opencode-tasks` a directory junction to that folder.
 
 ```powershell
 $script = Join-Path $env:TEMP "install-opencode-tasks.ps1"
-Invoke-WebRequest "https://raw.githubusercontent.com/wink-/opencode-tasks/v0.1.5/scripts/install-windows.ps1" -OutFile $script
-& $script -Ref v0.1.5
+Invoke-WebRequest "https://raw.githubusercontent.com/wink-/opencode-tasks/v0.1.6/scripts/install-windows.ps1" -OutFile $script
+& $script -Ref v0.1.6
 ```
 
 The script prints the version and the SHA-256 of the four files, and moves an existing real
 plugin folder aside to `opencode-tasks.backup-<time>`. To update later, run the newer script with
-the new tag, then restart Desktop or click Reload; for example `& $script -Ref v0.1.5`. To
+the new tag, then restart Desktop or click Reload; for example `& $script -Ref v0.1.6`. To
 uninstall, remove the junction with
 `cmd /c rmdir "$env:APPDATA\rune-opencode\plugins\opencode-tasks"` (not `Remove-Item`, which can
 follow the link) and delete `%LOCALAPPDATA%\opencode-tasks` if wanted.
@@ -75,9 +77,9 @@ follow the link) and delete `%LOCALAPPDATA%\opencode-tasks` if wanted.
 ### Package route
 
 When the app's own server (rather than a window attached to a remote server) loads the plugin, it
-can be installed like any OpenCode package: add `github:wink-/opencode-tasks#v0.1.5` to the global
+can be installed like any OpenCode package: add `github:wink-/opencode-tasks#v0.1.6` to the global
 `~/.config/opencode/opencode.jsonc` on the Desktop machine, or run
-`opencode plugin add github:wink-/opencode-tasks#v0.1.5`. Settings > Extensions > Plugins lists it
+`opencode plugin add github:wink-/opencode-tasks#v0.1.6`. Settings > Extensions > Plugins lists it
 when the app's own server is selected. A window attached to a remote server uses the installer
 script or manual folder route above.
 
