@@ -55,19 +55,19 @@ server.
 ### Windows, installer script (recommended)
 
 Requires PowerShell 5.1 or later on Windows; Git is not needed. The script downloads the four
-`gui/` files from a tag (default `v0.1.3`) of the public repository, keeps them under
+`gui/` files from a tag (default `v0.1.4`) of the public repository, keeps them under
 `%LOCALAPPDATA%\opencode-tasks\<tag>\gui\`, and makes
 `%APPDATA%\rune-opencode\plugins\opencode-tasks` a directory junction to that folder.
 
 ```powershell
 $script = Join-Path $env:TEMP "install-opencode-tasks.ps1"
-Invoke-WebRequest "https://raw.githubusercontent.com/wink-/opencode-tasks/v0.1.3/scripts/install-windows.ps1" -OutFile $script
-& $script -Ref v0.1.3
+Invoke-WebRequest "https://raw.githubusercontent.com/wink-/opencode-tasks/v0.1.4/scripts/install-windows.ps1" -OutFile $script
+& $script -Ref v0.1.4
 ```
 
 The script prints the version and the SHA-256 of the four files, and moves an existing real
 plugin folder aside to `opencode-tasks.backup-<time>`. To update later, run the newer script with
-the new tag, then restart Desktop or click Reload; for example `& $script -Ref v0.1.3`. To
+the new tag, then restart Desktop or click Reload; for example `& $script -Ref v0.1.4`. To
 uninstall, remove the junction with
 `cmd /c rmdir "$env:APPDATA\rune-opencode\plugins\opencode-tasks"` (not `Remove-Item`, which can
 follow the link) and delete `%LOCALAPPDATA%\opencode-tasks` if wanted.
@@ -75,9 +75,9 @@ follow the link) and delete `%LOCALAPPDATA%\opencode-tasks` if wanted.
 ### Package route
 
 When the app's own server (rather than a window attached to a remote server) loads the plugin, it
-can be installed like any OpenCode package: add `github:wink-/opencode-tasks#v0.1.3` to the global
+can be installed like any OpenCode package: add `github:wink-/opencode-tasks#v0.1.4` to the global
 `~/.config/opencode/opencode.jsonc` on the Desktop machine, or run
-`opencode plugin add github:wink-/opencode-tasks#v0.1.3`. Settings > Extensions > Plugins lists it
+`opencode plugin add github:wink-/opencode-tasks#v0.1.4`. Settings > Extensions > Plugins lists it
 when the app's own server is selected. A window attached to a remote server uses the installer
 script or manual folder route above.
 
