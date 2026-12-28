@@ -3,7 +3,6 @@
 ## 2026-12-28
 * **Task times**: version 0.1.6 shows when each task was added, `Added <time>`, from the time the request stored, through the host's `I18n` service, on the same line as the Show more affordance; a task stored without a time shows none.
 * **Expanded text wraps**: version 0.1.5 lets the text column shrink to nothing and has an opened task's title and detail wrap, so a long line folds inside the panel instead of running past its edge and pushing Accept and Reject out of view. Found in the first live Desktop pass on 0.1.4; closed rows are unchanged.
-## 2026-12-28
 * **Click to expand**: version 0.1.4 opens a task wide on a click of its text, the whole title and detail with a Show more / Show less affordance, and folds it on a second click; Accept and Reject sit outside the press, and which tasks are open lives in the window, not the store. [architecture.md](architecture.md)
 ## 2026-12-24
 * **Picker count in the label**: version 0.1.3 changes the `session.panel` menu item's title to `Tasks (N)` when the routed session has pending tasks, withdrawing and re-adding the one row on store or routed-session changes; the composer pill and tab count passed a live pass on 0.1.2.
