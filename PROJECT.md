@@ -8,7 +8,7 @@ x-lab-stage: lab
 x-lab-target: "opencode-plugin"
 x-lab-victory: "A Tasks tab appears once in Desktop's side-panel picker with its pending count; an agent submits, reads and clears tasks through three MCP tools; every task is decided by a click; each batch of decisions reaches the agent exactly once as a queued message; npm test, the type-check against the real declarations and lab eval pass, and Rob sees the panel work on his Desktop"
 x-lab-created: "2026-12-23T20:19:31Z"
-x-lab-updated: "2026-12-28T21:53:36Z"
+x-lab-updated: "2026-12-30T03:51:06Z"
 ---
 
 # opencode-tasks
@@ -49,12 +49,14 @@ servers and wants a task list in the panel picker beside Review, Browser and Ter
   doubled by a second click or by a click during a send; a failed send keeps the decisions and
   retries with the same message and id; a decision made while a batch is unacknowledged goes in
   the next message, never under a second id; an acknowledgement never marks sent a decision that
-  was not the one sent. Evidence: `tests/test-gui.mjs`, and the mutation check
+  was not the one sent; a clear or a replace never drops a decision that has not reached the
+  agent. Evidence: `tests/test-gui.mjs`, `tests/test-model.mjs`, and the mutation check
   recorded in the pull request that adds it, where each of these guarantees is broken on purpose
   and the harness fails.
 - A session with pending tasks shows a composer pill with the count, and nothing otherwise; a click
   opens the tab. A request that adds a pending task raises one notification, and nothing else does.
-  Evidence: `tests/test-gui.mjs`; a live Desktop pass is still to come.
+  Evidence: `tests/test-gui.mjs`; the pill passed a live Desktop pass on 0.1.2, the notification's
+  live display is still to come.
 - `npm test`, the type-check against the real 2.6.7 declarations and `eval/evaluate.sh` pass.
   Evidence: `eval/results/`, CI, and the live Desktop pass recorded in README.md § Verification.
 
@@ -105,3 +107,11 @@ servers and wants a task list in the panel picker beside Review, Browser and Ter
 - 2026-12-28: Version 0.1.6 shows when each task was added, `Added <time>`, from the time the request
   stored, through the host's I18n service; a task stored without a time shows none. A live Desktop
   pass on 0.1.6 is pending.
+- 2026-12-30: Version 0.1.7 closes a gap found in the state audit: a `tasks_clear` or a
+  `replace: true` that found a decided task whose decision had not reached the agent dropped the
+  decision. Now every unsent decision becomes the waiting batch when none waits, so the footer
+  offers it over what is left of the list, and when a batch already waits the task stays listed
+  until its decision can follow. The footer also reports a send that could not start (the session
+  no longer held) as a failure with a retry, and the scripts type-check under current TypeScript.
+  Built on branch `feat/tasks-audit`, mock-tested, type-checked against the 2.6.7 declarations; a
+  live Desktop pass on 0.1.7 is pending.

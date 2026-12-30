@@ -25,7 +25,7 @@ Shows a task list in the session's Tasks panel and returns at once.
 | `items[].id` | A slug of at most 64 characters: a letter or digit, then lowercase letters, digits, `_` or `-`. Omit it to get one from the title. |
 | `items[].title` | Required, 1 to 200 characters, one line: whitespace is collapsed. |
 | `items[].detail` | Optional, at most 1000 characters. Leave it out to keep what a stored task has; a blank one removes it. |
-| `replace` | `true` removes every stored task this call does not name. Default `false`. |
+| `replace` | `true` removes every stored task this call does not name. Default `false`. A decision on one of them that has not reached the agent waits in the panel's footer to be sent; see [How decisions come back](#how-decisions-come-back). |
 
 What happens to each item:
 
@@ -53,7 +53,8 @@ The panel opens for the session.
 Reads, and changes nothing. Returns `{ sessionId, items, counts }`, each item
 `{ id, title, detail?, status, sent }` with `status` one of `pending`, `accepted`, `rejected`, and
 `counts` as `{ total, pending, accepted, rejected, unsent }`. `unsent` counts decided tasks whose
-decision has not reached the agent yet.
+decision has not reached the agent yet. The counts describe the listed tasks: a decision waiting
+in the panel's footer for a task that has left the list is not among them.
 
 ## `tasks_clear`
 
@@ -61,6 +62,13 @@ Empties the panel. With `resolvedOnly: true`, only the tasks already accepted or
 the pending ones stay; by default all go. Returns `{ sessionId, removed, counts }`.
 
 Use it once the agent has read the decisions: decided tasks stay listed, marked sent, until then.
+
+A clear removes tasks, never a decision the agent has not received. When no batch is waiting, every
+decision not yet sent becomes the waiting batch, and the panel's footer offers it over whatever is
+left of the list, the empty state included; the call itself sends nothing. When a batch is already
+waiting, a task decided since it was made stays listed, for its decision goes in the batch after
+that one; such a task is not counted in `removed`. The documented flow, clearing what
+`tasks_status` reports as sent, is unchanged by this.
 
 ## How decisions come back
 
@@ -73,11 +81,13 @@ Tasks decisions: Accepted: fix-login Fix the login; add-tests Add tests. Rejecte
 ```
 
 Every task appears by id and title, accepted first, with no other content. While some tasks are
-still pending, the panel's **Send decisions** button sends the decided ones early. The message is
+still pending, the panel's **Send N decisions** button sends the decided ones early. The message is
 an ordinary user prompt with `delivery: "queue"`, so the agent sees it when it finishes its
 current turn.
 
 Decisions go in batches, in order. A batch is one message, and if the server has not acknowledged
 it the panel offers to send it again as the same message, even after `tasks_clear` has emptied
 the list; a decision made after it goes in the next one. So the agent may receive two short messages rather than one, and never the same
-decision twice. `tasks_status` shows which decisions have been sent.
+decision twice. `tasks_status` shows which decisions have been sent. No list change loses a
+decision either: `tasks_clear` and `replace: true` leave one that has not reached the agent
+sendable from the footer, as [above](#tasks_clear).

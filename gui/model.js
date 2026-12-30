@@ -154,13 +154,15 @@ function readRequest(args) {
  * A new id is a new pending item. An id already stored
  * keeps its status, its sent flag and its creation time, and takes the call's title, and its
  * detail when the call gives one (a blank one removes it). With replace, every stored item the
- * call does not name goes.
+ * call does not name goes, except one whose decision would be lost with it (see `release`).
  * Nothing is mutated; a call that would break a limit throws before anything changes.
+ * `sessionId` names the session a batch made here is for.
  */
-function applyRequest(state, args, now) {
+function applyRequest(state, args, now, sessionId) {
   const request = readRequest(args)
   const time = Number.isFinite(now) ? now : 0
-  const current = normalizeState(state).items
+  const stored = normalizeState(state)
+  const current = stored.items
   const existing = new Map()
   for (const item of current) existing.set(item.id, item)
   const named = new Set()
@@ -179,10 +181,17 @@ function applyRequest(state, args, now) {
   const items = []
   const updated = []
   let removed = 0
+  // With replace, a stored item the call does not name goes, unless a decision of its own would
+  // be lost with it: then that decision joins the batch made here, or the item stays.
+  const replace = !!args && args.replace === true
+  const leaving = replace ? current.filter((item) => !called.has(item.id)) : []
+  const { outbox, held } = release(sessionId, stored, leaving, time)
+  const stay = new Set(held)
   for (const item of current) {
     const change = called.get(item.id)
     if (!change) {
-      if (args && args.replace === true) removed++
+      if (stay.has(item.id)) items.push(item)
+      else if (replace) removed++
       else items.push(item)
       continue
     }
@@ -205,7 +214,39 @@ function applyRequest(state, args, now) {
   if (items.length > LIMITS.stored) {
     fail(`that would hold ${items.length} items; at most ${LIMITS.stored} are stored. Pass replace: true, or clear first.`)
   }
-  return { state: withItems(state, items), added, updated, removed }
+  return { state: { items, outbox }, added, updated, removed }
+}
+
+/** A decided item whose decision has not reached the agent. */
+function owed(item) {
+  return item.status !== "pending" && !item.sent
+}
+
+/**
+ * Whether a batch carries the item's decision as it stands: the same item, decided the same way
+ * at the same time. An item decided again, or cleared and made anew under the same id, is not.
+ */
+function carried(outbox, item) {
+  if (!outbox) return false
+  const was = outbox.items.find((entry) => entry.id === item.id)
+  return !!was && was.status === item.status && was.decidedAt === (item.decidedAt || 0) && was.createdAt === item.createdAt
+}
+
+/**
+ * What a change that takes items out of the list must settle first, so that no decision leaves
+ * with them. An item whose decision has not reached the agent may go only when the batch waiting
+ * for the server carries that decision. Where no batch waits, one is made here of every decision
+ * not yet sent: the next send carries it, from the footer, even over an empty list. Where one
+ * waits, an item decided since it was made stays in the list, for its decision goes in the batch
+ * after that, and nowhere else.
+ * Returns the outbox for the state after the change, and the ids of the leaving items that stay.
+ */
+function release(sessionId, state, leaving, now) {
+  const current = normalizeState(state)
+  const lost = leaving.filter((item) => owed(item) && !carried(current.outbox, item))
+  if (lost.length === 0) return { outbox: current.outbox, held: [] }
+  if (!current.outbox) return { outbox: buildBatch(sessionId, current, now), held: [] }
+  return { outbox: current.outbox, held: lost.map((item) => item.id) }
 }
 
 /** Marks one item accepted or rejected. A decision is never sent until it is: a changed one is unsent again. */
@@ -222,15 +263,25 @@ function decide(state, id, status, now) {
   return withItems(state, items)
 }
 
-/** Empties the list, or with resolvedOnly only the items already decided. Returns { state, removed }. */
-function clear(state, args) {
+/**
+ * Empties the list, or with resolvedOnly only the items already decided. An item whose decision
+ * has not reached the agent does not take that decision with it (see `release`): with no batch
+ * waiting, its decision becomes the waiting batch, and the footer can send it over the empty
+ * list; with one waiting, an item decided since it was made stays.
+ * Returns { state, removed }, the count of what did go. `sessionId` names the session a batch
+ * made here is for.
+ */
+function clear(state, args, now, sessionId) {
   const input = args === undefined || args === null ? {} : args
   if (typeof input !== "object" || Array.isArray(input)) fail("tasks_clear takes an object: { resolvedOnly?: boolean }")
   for (const key of Object.keys(input)) if (key !== "resolvedOnly") fail(`tasks_clear has no argument "${key}"`)
   if (input.resolvedOnly !== undefined && typeof input.resolvedOnly !== "boolean") fail("resolvedOnly must be true or false")
-  const items = normalizeState(state).items
-  const kept = input.resolvedOnly === true ? items.filter((item) => item.status === "pending") : []
-  return { state: withItems(state, kept), removed: items.length - kept.length }
+  const current = normalizeState(state)
+  const leaving = current.items.filter((item) => input.resolvedOnly !== true || item.status !== "pending")
+  const { outbox, held } = release(sessionId, current, leaving, now)
+  const stay = new Set(held)
+  const kept = current.items.filter((item) => !leaving.includes(item) || stay.has(item.id))
+  return { state: { items: kept, outbox }, removed: leaving.length - held.length }
 }
 
 function counts(state) {
@@ -285,9 +336,7 @@ function acknowledge(state, outbox, now) {
   const current = normalizeState(state)
   const sent = []
   const items = current.items.map((item) => {
-    const was = outbox && outbox.items.find((entry) => entry.id === item.id)
-    const stands = !!was && was.status === item.status && was.decidedAt === (item.decidedAt || 0) && was.createdAt === item.createdAt
-    if (!stands || item.sent) return item
+    if (item.sent || !carried(outbox, item)) return item
     sent.push(item.id)
     return { ...item, sent: true, updatedAt: Number.isFinite(now) ? now : item.updatedAt }
   })

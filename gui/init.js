@@ -44,7 +44,7 @@ const REQUEST_SCHEMA = {
     },
     replace: {
       type: "boolean",
-      description: "true removes every stored task this call does not name. Default false.",
+      description: "true removes every stored task this call does not name. A decision on one of them that has not reached the agent yet waits in the panel's footer to be sent. Default false.",
     },
   },
   required: ["items"],
@@ -65,7 +65,9 @@ module.exports = plugin.defineWindow((ctx) => {
   const refresh = ctx.CreateSignal()
   // The panel picker's Tasks row is one menu item; its title is fixed at registration in the
   // host, so it is withdrawn and added again when the routed session's pending count changes.
+  /** @type {string | null} */
   let menuTitle = null
+  /** @type {Contribution | null} */
   let menuHandle = null
   // Per session, while its decisions are on their way: the guard against a second send.
   const inFlight = new Map()
@@ -148,7 +150,11 @@ module.exports = plugin.defineWindow((ctx) => {
     if (!batch) return false
     const session = sessionById(sid)
     if (!session) {
+      // Nothing left the window, and nothing will until the session is back: that is a failed
+      // attempt, and the footer says so, with the retry.
+      failed.set(sid, true)
       Toast.Error("Tasks: could not send decisions", "The session is no longer open.")
+      refresh.Fire()
       return false
     }
     // Written down before anything leaves: a lost answer, or a restart, retries the same message.
@@ -157,7 +163,9 @@ module.exports = plugin.defineWindow((ctx) => {
     inFlight.set(sid, true)
     failed.set(sid, false)
     task.spawn(async () => {
+      /** @type {ServerResponse<any> | null} */
       let response = null
+      /** @type {string | null} */
       let problem = null
       try {
         response = await Server.RequestAsync("POST", `/api/session/${Server.EncodeUri(sid)}/prompt`, body, { server: session.serverId })
@@ -306,7 +314,7 @@ module.exports = plugin.defineWindow((ctx) => {
     call(args, context) {
       // A subagent's call belongs to the session it is working for, the one open in the window.
       const sid = context.targetSessionId || context.sessionId
-      const result = model.applyRequest(state(sid), args, System.Now())
+      const result = model.applyRequest(state(sid), args, System.Now(), sid)
       save(sid, result.state)
       open(sid)
       const tally = model.counts(result.state)
@@ -345,7 +353,8 @@ module.exports = plugin.defineWindow((ctx) => {
 
   ctx.AddMcpTool({
     name: TOOL.clear,
-    description: "Empty the session's Tasks panel. With resolvedOnly: true, only the tasks already accepted or rejected go and the pending ones stay. Returns how many were removed.",
+    description:
+      "Empty the session's Tasks panel. With resolvedOnly: true, only the tasks already accepted or rejected go and the pending ones stay. Returns how many were removed. A decision that has not reached the agent yet is never dropped: it waits in the panel's footer to be sent, and a task decided while an earlier batch is still waiting stays listed until its turn.",
     inputSchema: {
       type: "object",
       properties: { resolvedOnly: { type: "boolean", description: "Remove only the tasks already decided. Default false: remove all." } },
@@ -353,7 +362,7 @@ module.exports = plugin.defineWindow((ctx) => {
     },
     call(args, context) {
       const sid = context.targetSessionId || context.sessionId
-      const result = model.clear(state(sid), args)
+      const result = model.clear(state(sid), args, System.Now(), sid)
       save(sid, result.state)
       return { sessionId: sid, removed: result.removed, counts: model.counts(result.state) }
     },

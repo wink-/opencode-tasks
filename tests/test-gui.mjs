@@ -429,12 +429,16 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
 // --- a session the app no longer holds, a remote server, a subagent's call ----------------------------------
 {
   const before = requests.length
+  let tree
   tool("tasks_request").call({ items: [{ id: "x", title: "X" }] }, as("ses_1"))
   const held = sessions.splice(0, sessions.length) // every session gone
   button(render(first, "ses_1"), "tasks-x-accept").props.onPress()
   await settled()
   assert.equal(requests.length, before, "nothing is sent for a session that is not open")
   assert.deepEqual(toasts.at(-1).slice(0, 3), ["error", "Tasks: could not send decisions", "The session is no longer open."])
+  tree = render(first, "ses_1")
+  assert.deepEqual(buttons(tree), ["Retry sending 1 decision"], "a send that could not even start is a failed one: the footer offers the retry")
+  assert.ok(texts(tree).includes("The last attempt failed. Nothing was sent."), "and says so, as for any failure")
   sessions.push(...held)
   respond = () => ({ ok: true, status: 200, json: {} })
   button(render(first, "ses_1"), "tasks-send").props.onPress()
@@ -858,6 +862,107 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   const fourth = createContext()
   entry.__setup(fourth.ctx)
   assert.equal(text(render(fourth, "ses_9"), "tasks-late-title").props.truncate, true, "a new window starts closed")
+}
+
+// --- a clear or a replace never drops a decision the agent has not received --------------------------------
+{
+  // `ses_3` is empty by now, with nothing waiting.
+  assert.deepEqual([state(first, "ses_3").items, state(first, "ses_3").outbox], [[], null])
+  const props = { sessionId: "ses_3", directory: "/c" }
+  let seen = requests.length
+  tool("tasks_request").call({ items: [{ id: "da", title: "Dropped A" }, { id: "db", title: "Dropped B" }] }, as("ses_3"))
+  button(render(first, "ses_3"), "tasks-da-accept").props.onPress()
+  assert.equal(requests.length, seen, "one task is still pending: nothing has gone, and no batch waits")
+
+  // The agent clears the decided task before its decision was sent.
+  const cleared = tool("tasks_clear").call({ resolvedOnly: true }, as("ses_3"))
+  assert.deepEqual([cleared.removed, cleared.counts], [1, { total: 1, pending: 1, accepted: 0, rejected: 0, unsent: 0 }], "the counts are of the listed tasks")
+  assert.deepEqual(state(first, "ses_3").items.map((i) => i.id), ["db"], "the task is gone from the list")
+  assert.match(state(first, "ses_3").outbox.text, /^Tasks decisions: Accepted: da Dropped A\.$/, "and its decision is the waiting batch")
+  assert.equal(pillView(first, props).label, "1 task pending", "the pill counts the pending task, as before")
+  assert.equal(first.panels[0].tabTitle("ses_3"), "Tasks (1)")
+  let tree = render(first, "ses_3")
+  assert.deepEqual(buttons(tree), ["Accept", "Reject", "Send 1 decision"], "the footer offers the decision that would have been lost")
+  assert.ok(texts(tree).includes("Not sent yet."), "under a plain Send: nothing failed")
+  assert.equal(requests.length, seen, "the clear itself sends nothing")
+  button(tree, "tasks-send").props.onPress()
+  await settled()
+  assert.match(requests.at(-1)[2].text, /^Tasks decisions: Accepted: da Dropped A\.$/)
+  assert.deepEqual(requests.at(-1).slice(0, 2), ["POST", "/api/session/ses_3/prompt"])
+  assert.equal(requests.length, seen + 1, "the decision reaches the agent once")
+  assert.equal(state(first, "ses_3").outbox, null)
+  assert.equal(button(render(first, "ses_3"), "tasks-send"), undefined, "sent: the footer is gone")
+  assert.deepEqual(state(first, "ses_3").items.map((i) => [i.id, i.status]), [["db", "pending"]], "and the pending task is still there to decide")
+
+  // A full clear the same way, over the empty list; the pill goes, the footer stays until the send.
+  seen = requests.length
+  tool("tasks_request").call({ items: [{ id: "dc", title: "Dropped C" }] }, as("ses_3"))
+  button(render(first, "ses_3"), "tasks-dc-reject").props.onPress()
+  assert.equal(requests.length, seen)
+  const all = tool("tasks_clear").call({}, as("ses_3"))
+  assert.deepEqual([all.removed, all.counts.total, state(first, "ses_3").items], [2, 0, []])
+  assert.equal(pillView(first, props), null, "nothing is pending: no pill")
+  assert.equal(first.panels[0].tabTitle("ses_3"), "Tasks")
+  tree = render(first, "ses_3")
+  assert.deepEqual(texts(tree).slice(0, 1), ["No tasks need acceptance."], "the list is empty and says so")
+  assert.deepEqual(buttons(tree), ["Send 1 decision"], "and the decision that has not gone can still be sent from here")
+  button(tree, "tasks-send").props.onPress()
+  await settled()
+  assert.match(requests.at(-1)[2].text, /^Tasks decisions: Rejected: dc Dropped C\.$/)
+  assert.deepEqual([state(first, "ses_3").items, state(first, "ses_3").outbox], [[], null])
+  assert.deepEqual(texts(render(first, "ses_3")), ["No tasks need acceptance."], "nothing left to send: no footer over the empty state")
+
+  // A replace that drops a decided task keeps its decision the same way; the named task stays.
+  seen = requests.length
+  tool("tasks_request").call({ items: [{ id: "ra", title: "R A" }, { id: "rb", title: "R B" }] }, as("ses_3"))
+  button(render(first, "ses_3"), "tasks-ra-accept").props.onPress()
+  const replaced = tool("tasks_request").call({ items: [{ id: "rb", title: "R B, revised" }], replace: true }, as("ses_3"))
+  assert.deepEqual([replaced.removed, replaced.updated, replaced.added], [1, ["rb"], []])
+  assert.deepEqual(state(first, "ses_3").items.map((i) => [i.id, i.title]), [["rb", "R B, revised"]])
+  assert.match(state(first, "ses_3").outbox.text, /^Tasks decisions: Accepted: ra R A\.$/)
+  assert.equal(requests.length, seen, "a request sends nothing, a replace included")
+  tree = render(first, "ses_3")
+  assert.deepEqual(buttons(tree), ["Accept", "Reject", "Send 1 decision"])
+  button(tree, "tasks-send").props.onPress()
+  await settled()
+  assert.match(requests.at(-1)[2].text, /^Tasks decisions: Accepted: ra R A\.$/)
+  assert.equal(state(first, "ses_3").outbox, null)
+
+  // With a batch that did not get through waiting, a task decided since cannot join it: a clear
+  // leaves that task listed, and its decision goes out right after the retry.
+  seen = requests.length
+  respond = () => { throw new Error("socket closed") }
+  button(render(first, "ses_3"), "tasks-rb-reject").props.onPress()
+  await settled()
+  const lost = requests.at(-1)[2]
+  assert.match(lost.text, /^Tasks decisions: Rejected: rb R B, revised\.$/)
+  assert.equal(state(first, "ses_3").outbox.id, lost.id)
+  tool("tasks_request").call({ items: [{ id: "ha", title: "Held A" }] }, as("ses_3"))
+  button(render(first, "ses_3"), "tasks-ha-accept").props.onPress()
+  await settled()
+  assert.equal(requests.length, seen + 2, "the last decision retries the waiting batch, once")
+  assert.equal(requests.at(-1)[2].id, lost.id, "under its own id")
+  assert.deepEqual([state(first, "ses_3").outbox.id, state(first, "ses_3").items.map((i) => [i.id, i.status, i.sent])], [lost.id, [["rb", "rejected", false], ["ha", "accepted", false]]])
+  const held = tool("tasks_clear").call({}, as("ses_3"))
+  assert.deepEqual([held.removed, held.counts], [1, { total: 1, pending: 0, accepted: 1, rejected: 0, unsent: 1 }], "the task decided since stays: its decision is in no batch yet")
+  assert.deepEqual(state(first, "ses_3").items.map((i) => [i.id, i.status, i.sent]), [["ha", "accepted", false]])
+  assert.equal(state(first, "ses_3").outbox.id, lost.id, "and the waiting batch is not touched")
+  tree = render(first, "ses_3")
+  assert.deepEqual(buttons(tree), ["Retry sending 1 decision"], "the footer counts the batch that the retry carries")
+  assert.equal(pillView(first, props), null, "nothing is pending: no pill for a decision that waits")
+  respond = () => ({ ok: true, status: 200, json: {} })
+  button(tree, "tasks-send").props.onPress()
+  await settled()
+  assert.deepEqual(requests.slice(seen + 2).map((r) => r[2].text), [lost.text, "Tasks decisions: Accepted: ha Held A."], "the retry, then the held decision in its own message")
+  assert.notEqual(requests.at(-1)[2].id, lost.id)
+  assert.deepEqual([state(first, "ses_3").items.map((i) => [i.id, i.sent]), state(first, "ses_3").outbox], [[["ha", true]], null])
+  assert.equal(button(render(first, "ses_3"), "tasks-send"), undefined, "both batches through: no footer")
+  // Everything has reached the agent: a clear now empties the list, and nothing waits.
+  seen = requests.length
+  const done = tool("tasks_clear").call({}, as("ses_3"))
+  assert.deepEqual([done.removed, done.counts.total, state(first, "ses_3").outbox], [1, 0, null])
+  assert.deepEqual(texts(render(first, "ses_3")), ["No tasks need acceptance."])
+  assert.equal(requests.length, seen, "the clear sent nothing")
 }
 
 assert.equal(warns.filter((line) => line.includes("could not notify")).length, 0, "no notification failed: a spec the guard refused is swallowed by the entry, and would be seen here only")
