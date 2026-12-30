@@ -41,7 +41,10 @@ user ──Accept / Reject──▶ gui/panel.js ──▶ decide() ──▶ Se
   batch of decisions on its way to the server and not yet acknowledged: its message, its id, and
   the decision each of its tasks had when it was sent. The store is kept by Desktop; nothing is
   written to the server until a decision is sent. A batch outlives the list: cleared or not, the
-  panel offers to send it until the server has it.
+  panel offers to send it until the server has it. Nor can a list change lose a decision: before
+  `tasks_clear` or a `replace: true` takes a decided task out, every decision not yet sent is made
+  the waiting batch when none waits, and when one waits a task decided since it was made stays
+  listed (`release` in the model).
 - **Tools.** `tasks_request`, `tasks_status` and `tasks_clear` run on the client `rune` MCP
   server. Their session is `context.targetSessionId || context.sessionId`: a subagent's call lands
   in the session it works for. See [tools](tools.md).
@@ -86,8 +89,9 @@ user ──Accept / Reject──▶ gui/panel.js ──▶ decide() ──▶ Se
 - 2026-12-24: second live pass (v0.1.2) saw the composer pill above the composer and the tab title
   `Tasks (2)`.
 - Verified only in the mock host so far: the notification's live display, the `Tasks (N)` picker
-  label of 0.1.3, the empty state, restart persistence, the early Send decisions footer, and the
-  send-failure retry.
+  label of 0.1.3, the empty state, restart persistence, the early Send decisions footer, the
+  send-failure retry, and the footer that offers an unsent decision after a clear or a replace
+  (0.1.7).
 
 # Open questions
 

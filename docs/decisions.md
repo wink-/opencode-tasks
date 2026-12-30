@@ -78,6 +78,35 @@ before the retry changes nothing; that a task made anew under the same id is not
 the old decision's answer; that a new window retries the batch that did not get through; the
 Conflict read as sent; and that a click during a send sends nothing.
 
+## A list change never drops a decision
+
+**Decision.** `tasks_clear` and a `tasks_request` with `replace: true` remove tasks, not the
+decisions on them. Before either takes a decided task whose decision has not reached the agent out
+of the list, every decision not yet sent is made the waiting batch, when none waits; the footer
+then offers it over whatever is left, the empty state included, and nothing is sent until the user
+clicks. When a batch already waits, a task decided since it was made stays listed, and its decision
+goes in the batch after that one; `removed` does not count it.
+
+**Why.** The panel exists so that each click reaches the agent. Before 0.1.7 a clear or a replace
+that found a decided task whose decision had not gone, with no batch waiting, took the decision
+with it: the user's click was lost and nothing said so. The rule the plugin already kept for a
+batch that did not get through, "the decisions were made, and the agent is owed them", holds as
+much for a decision that had not yet been sent. The second branch keeps the batch's id stable: a
+later decision is never folded into a batch the server may already hold, and the store has room
+for one waiting batch, so the task stays until the next one.
+
+**What was rejected.** Refusing the clear while an unsent decision exists: the agent could not
+tell why, and the user would have to find the footer first. Sending the batch from the agent's
+call: a send follows a click, and the click was the user's. Keeping every unsent decided task
+listed in all cases: with no batch waiting there is no need, and the list would not clear.
+
+**Where it is written.** `release`, `carried` and `owed` in `gui/model.js`, called from `clear`
+and `applyRequest`; `acknowledge` matches a task to its batch through the same `carried`. The
+harness proves the footer over an emptied list and the single send that follows, the same after a
+full clear and after a replace, that the documented flow of clearing sent tasks makes no batch,
+and that with a batch waiting the later decision keeps its task and goes out right after the
+retry.
+
 ## A pill that is nothing when nothing is pending
 
 **Decision.** The composer pill's `show` returns `null` unless the session has pending tasks, and

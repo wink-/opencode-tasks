@@ -1,6 +1,6 @@
 {
   "name": "opencode-tasks",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Tasks panel for OpenCode Desktop: an agent-submitted task list that requires explicit click acceptance in the session side panel",
   "type": "module",
   "repository": {

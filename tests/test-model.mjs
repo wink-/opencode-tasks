@@ -267,6 +267,73 @@ assert.equal(model.normalizeState({ items: [], outbox: "nope" }).outbox, null)
   assert.throws(() => model.clear(state, []), /takes an object/)
 }
 
+// --- a list change never drops a decision the agent has not received ---------------------------------------
+{
+  // Decided while another task is still pending: nothing has gone, and no batch waits.
+  const base = () => model.decide(model.applyRequest(model.defaultState(), request([{ id: "a", title: "A" }, { id: "b", title: "B" }]), 1).state, "a", "accepted", 2)
+  // A clear that would drop that decision makes it the waiting batch first: it is still owed, and
+  // the footer can send it once the task has left the list.
+  const kept = model.clear(base(), { resolvedOnly: true }, 3, "ses_1")
+  assert.deepEqual([ids(kept.state), kept.removed], [["b"], 1])
+  assert.match(kept.state.outbox.text, /^Tasks decisions: Accepted: a A\.$/)
+  assert.deepEqual(kept.state.outbox.items, [{ id: "a", status: "accepted", decidedAt: 2, createdAt: 1 }])
+  assert.equal(kept.state.outbox.createdAt, 3)
+  assert.match(kept.state.outbox.id, /^msg_[0-9a-f]{12}[0-9A-Za-z]{14}$/)
+  const all = model.clear(base(), {}, 3, "ses_1")
+  assert.deepEqual([ids(all.state), all.removed], [[], 2], "a full clear takes the pending task too, and keeps the decision owed")
+  assert.deepEqual(all.state.outbox, kept.state.outbox, "the same decisions, the same batch")
+  // That batch is acknowledged like any other: nothing is left to mark, and it is gone.
+  assert.deepEqual(model.acknowledge(all.state, all.state.outbox, 4), { state: { items: [], outbox: null }, sent: [] })
+  // The counts are of the listed tasks; a batch that waits for tasks that left is the footer's to show.
+  assert.deepEqual(model.counts(kept.state), { total: 1, pending: 1, accepted: 0, rejected: 0, unsent: 0 })
+  // The documented flow clears only what has reached the agent: no batch is made, and nothing waits.
+  const waiting = model.withOutbox(base(), model.buildBatch("ses_1", base(), 3))
+  const sent = model.acknowledge(waiting, waiting.outbox, 4).state
+  assert.deepEqual(model.clear(sent, { resolvedOnly: true }, 5, "ses_1"), { state: { items: [sent.items[1]], outbox: null }, removed: 1 })
+  assert.deepEqual(model.clear(sent, {}, 5, "ses_1"), { state: { items: [], outbox: null }, removed: 2 })
+  assert.equal(model.clear(model.defaultState(), {}, 5, "ses_1").state.outbox, null)
+
+  // A replace that would drop the decision does the same; the tasks the call names stay.
+  const fresh = model.applyRequest(model.defaultState(), request([{ id: "a", title: "A" }, { id: "b", title: "B" }]), 1).state
+  assert.deepEqual(model.applyRequest(fresh, request([{ id: "a", title: "A2" }], true), 2, "ses_1"), {
+    state: { items: [{ id: "a", title: "A2", status: "pending", sent: false, createdAt: 1, updatedAt: 2 }], outbox: null },
+    added: [],
+    updated: ["a"],
+    removed: 1,
+  }, "nothing decided: a replace makes no batch")
+  const replaced = model.applyRequest(base(), request([{ id: "b", title: "B2" }], true), 3, "ses_1")
+  assert.deepEqual([ids(replaced.state), replaced.removed, replaced.updated], [["b"], 1, ["b"]])
+  assert.deepEqual(replaced.state.outbox, kept.state.outbox)
+  // A named task whose decision has not gone stays listed and joins that batch: one message carries both.
+  const named = model.applyRequest(model.decide(base(), "b", "rejected", 4), request([{ id: "b", title: "B2" }], true), 5, "ses_1")
+  assert.deepEqual([ids(named.state), named.removed], [["b"], 1])
+  assert.equal(named.state.outbox.text, "Tasks decisions: Accepted: a A. Rejected: b B.")
+  assert.equal(model.counts(named.state).unsent, 1, "the named task's decision has not gone either")
+  const ackedNamed = model.acknowledge(named.state, named.state.outbox, 6)
+  assert.deepEqual([ackedNamed.sent, ackedNamed.state.items[0].sent, ackedNamed.state.outbox], [["b"], true, null])
+
+  // With a batch already waiting, a task decided since it was made cannot join it: a clear or a
+  // replace leaves that task listed rather than lose its decision. It goes in the batch after.
+  const since = model.decide(waiting, "b", "rejected", 4)
+  const held = model.clear(since, { resolvedOnly: true }, 5, "ses_1")
+  assert.deepEqual([ids(held.state), held.removed], [["b"], 1], "the carried decision goes with its batch; the later one keeps its task")
+  assert.deepEqual(held.state.outbox, waiting.outbox, "the waiting batch is not touched")
+  assert.deepEqual(ids(model.clear(since, {}, 5, "ses_1").state), ["b"], "and a full clear holds it too")
+  const heldReplace = model.applyRequest(since, request([{ id: "c", title: "C" }], true), 5, "ses_1")
+  assert.deepEqual([ids(heldReplace.state), heldReplace.removed], [["b", "c"], 1], "a replace holds it in its place, before what is added")
+  assert.deepEqual(model.acknowledge(held.state, waiting.outbox, 6), { state: { items: since.items.slice(1), outbox: null }, sent: [] })
+  assert.deepEqual(model.unsentDecisions(model.acknowledge(held.state, waiting.outbox, 6).state).map((item) => [item.id, item.status]), [["b", "rejected"]], "the held decision is the next batch")
+  // A waiting batch carries what it carries: a task it names may leave, and one never decided may go.
+  const gone = model.clear(waiting, {}, 5, "ses_1")
+  assert.deepEqual([ids(gone.state), gone.removed, gone.state.outbox], [[], 2, waiting.outbox])
+  assert.deepEqual(model.applyRequest(waiting, request([{ id: "c", title: "C" }], true), 5, "ses_1"), {
+    state: { items: [{ id: "c", title: "C", status: "pending", sent: false, createdAt: 5, updatedAt: 5 }], outbox: waiting.outbox },
+    added: ["c"],
+    updated: [],
+    removed: 2,
+  })
+}
+
 // --- slugs ---------------------------------------------------------------------------------------------
 assert.equal(model.slug("Fix the login!"), "fix-the-login")
 assert.equal(model.slug("  --Write tests--  "), "write-tests")

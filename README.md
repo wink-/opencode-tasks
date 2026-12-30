@@ -20,8 +20,9 @@ declarations). It has no server, TUI or web part.
    Tasks decisions: Accepted: fix-login Fix the login; add-tests Add tests. Rejected: rewrite Rewrite everything.
    ```
 
-   If the user wants the decided ones to go before the rest, the panel's **Send decisions** button
-   sends them early.
+   If the user wants the decided ones to go before the rest, the panel's **Send N decisions** button
+   sends them early. A decision that has not reached the agent is never dropped: a `tasks_clear` or
+   a `replace: true` that would take it out of the list leaves it sendable from that footer instead.
 
 ## What you see
 
@@ -41,7 +42,8 @@ declarations). It has no server, TUI or web part.
 - Each task shows when it was added, as `Added Dec 28, 6:20 PM`, at the right of the line under
   its text; it is the time the agent's request stored, and a task stored without one shows none.
 - While a decision has not been sent: a footer with a **Send N decisions** button. If a send
-  failed, the footer says so and offers **Retry sending N decisions**.
+  failed, the footer says so and offers **Retry sending N decisions**. The footer stays after the
+  agent has cleared the list, over the empty state, until that decision has been sent.
 - **A notification** when a request adds a pending task: "Tasks need your acceptance", with
   "N tasks pending in the Tasks panel" under it. Desktop shows it when its window is not in front,
   and a click opens the session. A request that only updates stored tasks never notifies, and
@@ -57,19 +59,19 @@ server.
 ### Windows, installer script (recommended)
 
 Requires PowerShell 5.1 or later on Windows; Git is not needed. The script downloads the four
-`gui/` files from a tag (default `v0.1.6`) of the public repository, keeps them under
+`gui/` files from a tag (default `v0.1.7`) of the public repository, keeps them under
 `%LOCALAPPDATA%\opencode-tasks\<tag>\gui\`, and makes
 `%APPDATA%\rune-opencode\plugins\opencode-tasks` a directory junction to that folder.
 
 ```powershell
 $script = Join-Path $env:TEMP "install-opencode-tasks.ps1"
-Invoke-WebRequest "https://raw.githubusercontent.com/wink-/opencode-tasks/v0.1.6/scripts/install-windows.ps1" -OutFile $script
-& $script -Ref v0.1.6
+Invoke-WebRequest "https://raw.githubusercontent.com/wink-/opencode-tasks/v0.1.7/scripts/install-windows.ps1" -OutFile $script
+& $script -Ref v0.1.7
 ```
 
 The script prints the version and the SHA-256 of the four files, and moves an existing real
 plugin folder aside to `opencode-tasks.backup-<time>`. To update later, run the newer script with
-the new tag, then restart Desktop or click Reload; for example `& $script -Ref v0.1.6`. To
+the new tag, then restart Desktop or click Reload; for example `& $script -Ref v0.1.7`. To
 uninstall, remove the junction with
 `cmd /c rmdir "$env:APPDATA\rune-opencode\plugins\opencode-tasks"` (not `Remove-Item`, which can
 follow the link) and delete `%LOCALAPPDATA%\opencode-tasks` if wanted.
@@ -77,9 +79,9 @@ follow the link) and delete `%LOCALAPPDATA%\opencode-tasks` if wanted.
 ### Package route
 
 When the app's own server (rather than a window attached to a remote server) loads the plugin, it
-can be installed like any OpenCode package: add `github:wink-/opencode-tasks#v0.1.6` to the global
+can be installed like any OpenCode package: add `github:wink-/opencode-tasks#v0.1.7` to the global
 `~/.config/opencode/opencode.jsonc` on the Desktop machine, or run
-`opencode plugin add github:wink-/opencode-tasks#v0.1.6`. Settings > Extensions > Plugins lists it
+`opencode plugin add github:wink-/opencode-tasks#v0.1.7`. Settings > Extensions > Plugins lists it
 when the app's own server is selected. A window attached to a remote server uses the installer
 script or manual folder route above.
 
@@ -152,9 +154,14 @@ the folder route and enabled with `server-write`.
   returned an empty list.
 - **Second live pass, 2026-12-24 (v0.1.2):** the composer pill appeared above the composer with
   the pending count (`2 tasks pending`), and the Tasks tab title showed `Tasks (2)`.
+- **Third live pass, 2026-12-28 (v0.1.4):** a click on a task's text opened it wide. The opened
+  task's long text ran past the panel's edge, which 0.1.5 fixes; a live pass on 0.1.5 and 0.1.6 is
+  pending.
 - **Covered by the mock host, not yet live-clicked.** The empty state, persistence across a
   Desktop restart, the early **Send decisions** footer and the send-failure retry are exercised
-  by `tests/test-gui.mjs`; the footer and retry have not been clicked on a live Desktop.
+  by `tests/test-gui.mjs`; the footer and retry have not been clicked on a live Desktop. So is a
+  clear or a replace that finds a decision not yet sent (0.1.7): the footer over the emptied list
+  that offers it is drawn by the same code as the retry's.
 - **New in 0.1.1 / 0.1.3, mock-tested only.** The notification (its payload, the cases that stay
   quiet, its key) is exercised by `tests/test-gui.mjs` against a mock; its live display awaits a
   live pass. The picker row's `Tasks (N)` label (re-registered when the routed session's count
@@ -175,16 +182,23 @@ the folder route and enabled with `server-write`.
   asynchronous: the call returns, and a click sends a queued prompt.
 - **Where tasks live.** In Desktop's store for the session, in the Desktop profile that received
   them. Nothing is written to the server until a decision is sent.
-- **The pill and the notification are new in 0.1.1** and have not been run on a real Desktop. The
-  notification follows Desktop's own rules and the user's notification preferences: it shows when
-  the window is not in front, and the host drops a repeat of the same notification for the same
-  session and tasks.
+- **The notification is new in 0.1.1** and has not been shown on a real Desktop yet; the composer
+  pill passed a live pass on 0.1.2. The notification follows Desktop's own rules and the user's
+  notification preferences: it shows when the window is not in front, and the host drops a repeat
+  of the same notification for the same session and tasks.
 - **A send is a turn.** Each batch of decisions is one user prompt with `delivery: "queue"`, so the
   agent sees it when it finishes its current work. A send that fails leaves the decisions in the
   panel and says so; a retry resends the same message under the same id and cannot send the batch
   twice. A decision made while an earlier batch is unacknowledged goes in the next message, so the
   agent may get two short messages rather than one. A batch that has not got through stays
   sendable from the panel's footer even after the list is cleared.
+- **A decision is never dropped by a list change.** `tasks_clear` and `replace: true` remove tasks,
+  not the decisions on them. When no batch is waiting, every decision not yet sent becomes the
+  waiting batch, and the footer offers it over whatever is left of the list; the agent's call sends
+  nothing, the user still clicks **Send**. When a batch is already waiting, a task decided since it
+  was made stays listed until its decision can go in the next one, so a clear may leave one task
+  behind: `removed` and `counts` say so. The documented flow, clearing what `tasks_status` shows
+  as sent, is unchanged.
 
 ## Tests
 

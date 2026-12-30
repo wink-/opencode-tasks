@@ -7,7 +7,10 @@ contract allowlist and its generator, the package layout with `plugin.toml` agai
 own schema, the model, and the plugin in a strict mock host (registration, empty state, a request,
 accept and reject, the automatic send, the early send, the double-send guard, failure and retry
 with the same message id, a Conflict, a missing session, a remote server, a subagent's call, the
-other two tools, refusals, the command and the menu item, a second window). With `OPENCODE_DTS`
+other two tools, refusals, the command and the menu item, a second window, the composer pill, the
+notification and its quiet cases, click-to-expand and fold, task times, a lost answer with a later
+decision, a restart with a batch outstanding, a batch that outlives its list, and a clear or a
+replace that leaves an unsent decision sendable). With `OPENCODE_DTS`
 set, it also type-checks the scripts against the release's declarations. Record the result under
 `eval/results/` and in the registry via `lab eval`.
 

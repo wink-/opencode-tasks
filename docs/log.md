@@ -1,5 +1,10 @@
 # Documentation Update Log
 
+## 2026-12-30
+* **A decision survives a clear**: version 0.1.7 stops `tasks_clear` and `replace: true` from dropping a decision that has not reached the agent. With no batch waiting, every unsent decision becomes the waiting batch and the footer offers it over what is left of the list, the empty state included; with one waiting, a task decided since it was made stays listed until its decision can follow. The documented flow, clearing what `tasks_status` reports as sent, is unchanged. Found in the state audit; covered by `tests/test-model.mjs` and `tests/test-gui.mjs`. [decisions.md](decisions.md), [tools.md](tools.md)
+* **A send that could not start is a failure**: when the session is no longer held, the footer now says the last attempt failed and offers **Retry sending N decisions**, as it does for any other failure; before, it offered a plain Send under a toast that went away.
+* **Type-check under current TypeScript**: the four `null`-initialised variables of `gui/init.js` carry JSDoc types, so the scripts type-check under TypeScript 7 as well as the 5.7.3 CI pins; nothing changes at runtime.
+* **README truthfulness**: the Limitations section no longer says the composer pill has not run on a real Desktop (it passed a live pass on 0.1.2); the Verification section records the live pass on 0.1.4 that found the wrap defect; the footer's button is named as it is labelled, **Send N decisions**.
 ## 2026-12-28
 * **Task times**: version 0.1.6 shows when each task was added, `Added <time>`, from the time the request stored, through the host's `I18n` service, on the same line as the Show more affordance; a task stored without a time shows none.
 * **Expanded text wraps**: version 0.1.5 lets the text column shrink to nothing and has an opened task's title and detail wrap, so a long line folds inside the panel instead of running past its edge and pushing Accept and Reject out of view. Found in the first live Desktop pass on 0.1.4; closed rows are unchanged.
