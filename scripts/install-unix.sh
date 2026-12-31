@@ -31,4 +31,4 @@ done
 version="$(grep -m1 '^version' "$dest/plugin.toml" | cut -d'"' -f2)"
 
 echo "installed $id $version ($ref) into $dest"
-echo "next: Settings > Extensions > Plugins > Reload in OpenCode Desktop, then enable it when prompted (server-write, server-rpc)"
+echo "next: Settings > Extensions > Plugins > Reload in OpenCode Desktop, then enable it when prompted (server-write)"
