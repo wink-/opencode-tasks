@@ -33,7 +33,7 @@ const problems = validate(manifest, JSON.parse(schemaBytes.toString("utf8")))
 assert.deepEqual(problems, [], `plugin.toml does not satisfy ${SCHEMA}:\n  ${problems.join("\n  ")}`)
 
 // The manifest names this plugin, as the assignment fixed it.
-assert.equal(manifest.id, "opencode-tasks")
+assert.equal(manifest.id, "opencode-todos")
 assert.equal(manifest.name, "Todos")
 assert.match(manifest.version, /^\d+\.\d+\.\d+$/, "plugin.toml: version is semver")
 assert.match(manifest.contract, /^\d+\.\d+$/, "plugin.toml: contract is MAJOR.MINOR")
@@ -44,8 +44,8 @@ assert.ok(haveMajor === major && haveMinor >= minor, `plugin.toml targets contra
 assert.deepEqual(manifest.capabilities, ["server-write"], "plugin.toml: sending decisions needs the server-write capability, and nothing else")
 assert.deepEqual(
   (manifest.stores || []).map((store) => [store.name, store.scope]),
-  [["tasks", "session"]],
-  "plugin.toml: one store, tasks, one value per session",
+  [["todos", "session"]],
+  "plugin.toml: one store, todos, one value per session",
 )
 
 // Every session store the window half reads is declared with the scope it is read with.

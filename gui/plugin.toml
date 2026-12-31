@@ -1,10 +1,10 @@
-id = "opencode-tasks"
+id = "opencode-todos"
 name = "Todos"
-version = "0.1.8"
+version = "0.2.0"
 contract = "1.22"
 description = "A to-do list agents submit for explicit click acceptance in the session's side panel."
 capabilities = ["server-write"]
 
 [[stores]]
-name = "tasks"
+name = "todos"
 scope = "session"

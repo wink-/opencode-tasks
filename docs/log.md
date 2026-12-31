@@ -1,6 +1,22 @@
 # Documentation Update Log
 
 ## 2026-12-31
+* **The identity follows the name (0.2.0)**: the repository moved to `wink-/opencode-todos`, and
+  version 0.2.0 renames the plugin's identity with it — the plugin id (`opencode-tasks` →
+  `opencode-todos` in `gui/plugin.toml`, `package.json`, the installers' folder and junction
+  names, and the deploy manifest), the tools (`tasks_request`/`tasks_status`/`tasks_clear` →
+  `todos_request`/`todos_status`/`todos_clear`, including every error string that names them),
+  the store (`tasks` → `todos`), the log tag (`[tasks]` → `[todos]`), the panel's internal id and
+  the `todos-*` ui keys, and the notification id prefix (`opencode-tasks:` → `opencode-todos:`).
+  The `/todo` slash form and the `toggle` command id are unchanged, as is the user-facing wording
+  from the 0.1.8 rename. **Per-session state stored under the old `tasks` store name is
+  intentionally not migrated**: a session that held to-dos before 0.2.0 starts with an empty
+  list, and an agent's saved profile that pins the old tool names must update them; the new
+  decision in [decisions.md](decisions.md) records why. The install snippets now lead with the
+  plugin manager (`opencode plugin add github:wink-/opencode-todos#main`, or
+  `git+https://github.com/wink-/opencode-todos#main` without GitHub SSH keys), with the installer
+  scripts kept as a documented fallback. Exercised by the four suites and the type-check against
+  the 2.6.7 declarations; a live Desktop pass on the renamed identity is pending.
 * **Renamed to Todos**: version 0.1.8 renames everything the user sees — the panel, its picker row
   and its tab (`Todos`, `Todos (N)`), the composer pill (`1 todo for you`, `N todos for you`), the
   notification (title "Todos", body `N todo(s) for you in the Todos panel`), the palette command

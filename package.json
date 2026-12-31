@@ -1,11 +1,11 @@
 {
-  "name": "opencode-tasks",
-  "version": "0.1.8",
+  "name": "opencode-todos",
+  "version": "0.2.0",
   "description": "Todos panel for OpenCode Desktop: an agent-submitted to-do list that requires explicit click acceptance in the session side panel",
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "https://github.com/wink-/opencode-tasks.git"
+    "url": "https://github.com/wink-/opencode-todos.git"
   },
   "exports": {
     "./gui-experimental": "./gui/plugin.toml"

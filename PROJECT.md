@@ -1,6 +1,6 @@
 ---
 type: Project
-title: "opencode-tasks"
+title: "opencode-todos"
 description: "Todos panel for OpenCode Desktop: an agent-submitted to-do list that requires explicit click acceptance in the session side panel"
 tags: [project]
 x-lab-owner: "Oracle"
@@ -8,12 +8,12 @@ x-lab-stage: lab
 x-lab-target: "opencode-plugin"
 x-lab-victory: "A Todos tab appears once in Desktop's side-panel picker with its pending count; an agent submits, reads and clears to-dos through three MCP tools; every to-do is decided by a click; each batch of decisions reaches the agent exactly once as a queued message; npm test, the type-check against the real declarations and lab eval pass, and Rob sees the panel work on his Desktop"
 x-lab-created: "2026-12-23T20:19:31Z"
-x-lab-updated: "2026-12-31T19:29:34Z"
+x-lab-updated: "2026-12-31T20:02:02Z"
 ---
 
-# opencode-tasks
+# opencode-todos
 
-Todos panel for OpenCode Desktop: an agent-submitted to-do list that requires explicit click acceptance in the session side panel (named "Tasks" before 0.1.8; the `tasks_` tool names are kept).
+Todos panel for OpenCode Desktop: an agent-submitted to-do list that requires explicit click acceptance in the session side panel (named "Tasks" before 0.1.8; the id, tool names, store and log tag followed the repository's new name `opencode-todos` in 0.2.0).
 
 ## Purpose
 
@@ -30,7 +30,7 @@ Todos since 0.1.8, because another panel on his Desktop was already called Tasks
   machine: `gui/plugin.toml`, `gui/init.js`, `gui/model.js`, `gui/panel.js`.
 - The panel, its single row in the side-panel picker, a palette command with a `/todo` slash form
   (the command id, like the tool names below, is unchanged by the 0.1.8 rename).
-- The tools `tasks_request`, `tasks_status` and `tasks_clear` on the client `rune` MCP server.
+- The tools `todos_request`, `todos_status` and `todos_clear` on the client `rune` MCP server.
 - Sending decisions as a queued prompt with a message id that is stable for the batch.
 - Tests that hold the plugin to the release's declarations without a Desktop: a generated contract
   allowlist, the release's manifest schema, a strict mock host, a type-check against the real
@@ -43,7 +43,7 @@ Todos since 0.1.8, because another panel on his Desktop was already called Tasks
   the row was verified live on 2026-12-23 (as Tasks; renamed in 0.1.8, live pass pending); the
   count-in-the-label behaviour is verified by the mock host, under both names; see README.md §
   Verification.
-- `tasks_request` stores 1 to 20 to-dos, returns at once and opens the panel; a refused call changes
+- `todos_request` stores 1 to 20 to-dos, returns at once and opens the panel; a refused call changes
   nothing. Evidence: `tests/test-gui.mjs`, `tests/test-model.mjs`.
 - Every pending to-do shows **Accept** and **Reject**; nothing is accepted without a click.
   Evidence: `tests/test-gui.mjs` counts the buttons and checks that a request sends nothing; both
@@ -89,7 +89,7 @@ Todos since 0.1.8, because another panel on his Desktop was already called Tasks
   built on branch `feat/tasks-panel`, reviewed, and merged as PR #1.
 - 2026-12-23: First live Desktop verification passed (Windows OpenCode Desktop, plugin host
   contract 1.23): the picker row, the submitted task list, Accept and Reject clicks, the queued
-  decision messages and `tasks_clear`. See README.md § Verification.
+  decision messages and `todos_clear`. See README.md § Verification.
 - 2026-12-24: The pending indicator (a composer pill and a notification), version 0.1.1, built on
   branch `feat/tasks-indicator` and mock-tested; a live Desktop pass is pending.
 - 2026-12-24: Version 0.1.2 fixes the Windows installer script to download the four `gui/` files
@@ -110,7 +110,7 @@ Todos since 0.1.8, because another panel on his Desktop was already called Tasks
 - 2026-12-28: Version 0.1.6 shows when each task was added, `Added <time>`, from the time the request
   stored, through the host's I18n service; a task stored without a time shows none. A live Desktop
   pass on 0.1.6 is pending.
-- 2026-12-30: Version 0.1.7 closes a gap found in the state audit: a `tasks_clear` or a
+- 2026-12-30: Version 0.1.7 closes a gap found in the state audit: a `todos_clear` or a
   `replace: true` that found a decided task whose decision had not reached the agent dropped the
   decision. Now every unsent decision becomes the waiting batch when none waits, so the footer
   offers it over what is left of the list, and when a batch already waits the task stays listed
@@ -126,3 +126,12 @@ Todos since 0.1.8, because another panel on his Desktop was already called Tasks
   the docs reference them, and stored data names the store. Built on branch `feat/rename-todos`,
   mock-tested and type-checked against the 2.6.7 declarations; a live Desktop pass on the renamed
   panel is pending.
+- 2026-12-31: Version 0.2.0 renames the plugin's identity to follow the repository's new name
+  `wink-/opencode-todos`: the plugin id (`opencode-tasks` → `opencode-todos`), the tool names
+  (`todos_request`, `todos_status`, `todos_clear`), the store (`todos`), the log tag (`[todos]`),
+  the internal panel id and the `todos-*` ui keys, and the `opencode-todos:` notification-id
+  prefix. Per-session state stored under the old `tasks` names is intentionally not migrated: a
+  session that held to-dos before 0.2.0 starts empty. The `/todo` command, its `toggle` id and
+  the user-facing wording are unchanged. Built on branch `feat/plugin-id-opencode-todos`,
+  mock-tested and type-checked against the 2.6.7 declarations; a live Desktop pass on the renamed
+  identity is pending.

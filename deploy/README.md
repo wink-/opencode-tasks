@@ -1,10 +1,10 @@
-# Deployment — opencode-tasks
+# Deployment — opencode-todos
 
 ## This project's target
 
 The target is a person's OpenCode Desktop. A release is the four files of `gui/` (`plugin.toml`,
-`init.js`, `model.js`, `panel.js`) copied into `<data>/plugins/opencode-tasks/` on that machine
-(Windows: `%APPDATA%\rune-opencode\plugins\opencode-tasks\`), or run for one launch with
+`init.js`, `model.js`, `panel.js`) copied into `<data>/plugins/opencode-todos/` on that machine
+(Windows: `%APPDATA%\rune-opencode\plugins\opencode-todos\`), or run for one launch with
 `opencode-desktop --plugin-dir <folder>`. `scripts/lab.sh` stages the folder and prints each
 file's SHA-256 to compare with the copy. Desktop asks to enable the plugin on the first run; the
 plugin requests the `server-write` capability because a decision is sent as a prompt.
@@ -39,12 +39,12 @@ whose health check names only its release declares `health_release_keys: [releas
 
 ## Promotion to deployment
 
-1. `lab promote opencode-tasks <version>` passes evaluation and creates tag
+1. `lab promote opencode-todos <version>` passes evaluation and creates tag
    `v<version>` on a clean `main`.
 2. Push the commit and tag to the project remote.
 3. The target owner deploys `v<version>` according to the manifest. A target on the
    lab machine itself (`method: systemd-user`) is deployed with
-   `lab deploy-local opencode-tasks <version>`, which also does steps 4 and 5.
+   `lab deploy-local opencode-todos <version>`, which also does steps 4 and 5.
 4. Run the health/smoke check and record the deployed tag, host, result, and
    rollback path.
 5. Update the lab registry stage from `staged` to `deployed` (or roll back and

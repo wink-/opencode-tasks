@@ -9,7 +9,7 @@ function loadCommonJS(rel, resolveImport) {
   const code = readFileSync(file, "utf8")
   const module = { exports: {} }
   const fn = new vm.Script(`(function (module, exports, require, task, console) {\n${code}\n})`, { filename: file }).runInThisContext()
-  fn(module, module.exports, resolveImport, globalThis.__tasksHarnessTask, { log() {}, warn: (...parts) => warns.push(parts.join(" ")), error: console.error })
+  fn(module, module.exports, resolveImport, globalThis.__todosHarnessTask, { log() {}, warn: (...parts) => warns.push(parts.join(" ")), error: console.error })
   return module.exports
 }
 
@@ -40,7 +40,7 @@ const toasts = []
 const opened = [] // every Layout call: [method, panelId, options]
 const requests = [] // every Server.RequestAsync call: [method, path, body, options]
 const notifications = [] // every Notifications.Notify call: the spec
-// Every tasks_request call so far that stored a new pending task: the calls that should notify.
+// Every todos_request call so far that stored a new pending task: the calls that should notify.
 let addedRequests = 0
 const panelState = new Map() // `${panelId}|${sessionId}` -> "open" | "closed"
 let respond = () => ({ ok: true, status: 200, json: {} })
@@ -49,7 +49,7 @@ const spawned = []
 const store = new Map() // sessionId -> value
 let version = 0
 const storeChanged = signal()
-globalThis.__tasksHarnessTask = { spawn(fn) { const running = fn(); spawned.push(running); return running } }
+globalThis.__todosHarnessTask = { spawn(fn) { const running = fn(); spawned.push(running); return running } }
 
 function signal() {
   const listeners = new Set()
@@ -89,7 +89,7 @@ function createContext() {
     if (name === "Store") {
       return {
         SessionValue(storeName, initial) {
-          assert.equal(storeName, "tasks")
+          assert.equal(storeName, "todos")
           return {
             Get(sid) { return store.has(sid) ? plain(store.get(sid)) : plain(initial) },
             Set(sid, value) {
@@ -140,7 +140,7 @@ function createContext() {
     throw new Error(`missing service ${name}`)
   }
   const base = {
-    id: "opencode-tasks",
+    id: "opencode-todos",
     contract: "1.22",
     CreateSignal() {
       let v = 0
@@ -162,7 +162,7 @@ function createContext() {
     },
     AddMcpTool(spec) {
       contract.spec("mcpTool", spec, site())
-      if (spec.name === "tasks_request") {
+      if (spec.name === "todos_request") {
         const call = spec.call
         spec.call = (args, context) => {
           const out = call(args, context)
@@ -212,7 +212,7 @@ const first = createContext()
 entry.__setup(first.ctx)
 assert.equal(first.panels.length, 1)
 const panel = first.panels[0]
-assert.equal(panel.id, "tasks")
+assert.equal(panel.id, "todos")
 assert.equal(panel.title, "Todos")
 assert.equal(panel.icon, "circle-check")
 assert.equal(panel.order, 12)
@@ -224,7 +224,7 @@ const menu = () => {
   assert.equal(first.menuItems.length, 1, "one picker row: a replaced item withdraws the last")
   return first.menuItems[0]
 }
-assert.deepEqual([menu().menu, menu().id, menu().title, menu().icon, menu().order], ["session.panel", "tasks", "Todos", "circle-check", 12])
+assert.deepEqual([menu().menu, menu().id, menu().title, menu().icon, menu().order], ["session.panel", "todos", "Todos", "circle-check", 12])
 for (const member of ["opened", "run"]) assert.equal(typeof menu()[member], "function", `the menu item ${member}()`)
 assert.equal(menu().detail, undefined, "the count is in the title, not a description")
 assert.equal(first.commands.length, 1)
@@ -233,10 +233,10 @@ assert.equal(command.requiresSession, true)
 assert.equal(command.bind, undefined, "no default keybind: it would take a shortcut from the user")
 assert.deepEqual(command.slash, { name: "todo" })
 assert.equal(command.slash.name, "todo", "the slash command is /todo (the command id stays toggle)")
-assert.deepEqual(first.tools.map((tool) => tool.name), ["tasks_request", "tasks_status", "tasks_clear"])
+assert.deepEqual(first.tools.map((tool) => tool.name), ["todos_request", "todos_status", "todos_clear"])
 // The composer pill: one, registered once. What it hands back is checked against the view's contract.
 assert.equal(first.pills.length, 1)
-assert.equal(first.pills[0].id, "tasks")
+assert.equal(first.pills[0].id, "todos")
 assert.equal(typeof first.pills[0].show, "function")
 assert.equal(typeof first.pills[0].run, "function")
 assert.equal(first.pills[0].renderMenu, undefined, "no menu: a click runs `run`")
@@ -277,7 +277,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   // The pill and the picker row carry the new wording, with the count when one waits.
   const props = { sessionId: "ses_3", directory: "/c" }
   assert.equal(pillView(first, props), null, "no to-dos yet: no pill")
-  tool("tasks_request").call({ items: [{ id: "renamed", title: "Rename me" }] }, as("ses_3"))
+  tool("todos_request").call({ items: [{ id: "renamed", title: "Rename me" }] }, as("ses_3"))
   assert.deepEqual(pillView(first, props), {
     label: "1 todo for you",
     icon: "circle-check",
@@ -289,7 +289,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   routeTo(sessions[0])
   assert.equal(menu().title, "Todos", "and plain Todos with none pending here")
   assert.equal(panel.tabTitle("ses_3"), "Todos (1)", "the tab title says Todos with the count")
-  tool("tasks_clear").call({}, as("ses_3"))
+  tool("todos_clear").call({}, as("ses_3"))
   assert.equal(pillView(first, props), null, "cleared: no pill again")
 }
 
@@ -307,13 +307,13 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
 
 // --- a request adds items and opens the panel -----------------------------------------------------------
 {
-  const out = tool("tasks_request").call({ items: [{ id: "fix-login", title: "Fix the login", detail: "The button does nothing" }, { title: "Write tests" }] }, as("ses_1"))
+  const out = tool("todos_request").call({ items: [{ id: "fix-login", title: "Fix the login", detail: "The button does nothing" }, { title: "Write tests" }] }, as("ses_1"))
   assert.equal(out.state, "pending")
   assert.deepEqual(out.added, ["fix-login", "write-tests"])
   assert.deepEqual([out.updated, out.removed], [[], 0])
   assert.deepEqual(out.counts, { total: 2, pending: 2, accepted: 0, rejected: 0, unsent: 0 })
   assert.equal(out.sessionId, "ses_1")
-  assert.deepEqual(opened.at(-1), ["OpenPanel", "tasks", { sessionId: "ses_1" }])
+  assert.deepEqual(opened.at(-1), ["OpenPanel", "todos", { sessionId: "ses_1" }])
   assert.equal(requests.length, 0, "a request sends nothing")
   assert.deepEqual(state(first, "ses_1").items.map((i) => [i.id, i.status, i.sent]), [["fix-login", "pending", false], ["write-tests", "pending", false]])
   assert.equal(panel.tabTitle("ses_1"), "Todos (2)")
@@ -328,26 +328,26 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   const added = (id) => `Added mock-date(${state(first, "ses_1").items.find((i) => i.id === id).createdAt},monthDayTime)`
   assert.deepEqual(texts(tree).slice(0, 5), ["Fix the login", "The button does nothing", "Show more ▸", added("fix-login"), "Write tests"])
   assert.deepEqual(buttons(tree), ["Accept", "Reject", "Accept", "Reject"], "each pending item asks for one of two clicks; there is no Accept all")
-  assert.equal(button(tree, "tasks-send"), undefined, "nothing to send yet: no footer")
+  assert.equal(button(tree, "todos-send"), undefined, "nothing to send yet: no footer")
   assert.equal(texts(tree).some((text) => /accept all|helper|click to/i.test(text)), false)
 }
 
 // --- a decision on one of two items waits for the footer's button ----------------------------------------
 {
   clock = 2000
-  button(render(first, "ses_1"), "tasks-fix-login-accept").props.onPress()
+  button(render(first, "ses_1"), "todos-fix-login-accept").props.onPress()
   assert.deepEqual(state(first, "ses_1").items.map((i) => [i.id, i.status, i.sent]), [["fix-login", "accepted", false], ["write-tests", "pending", false]])
   assert.equal(requests.length, 0, "one item is still pending: nothing is sent by itself")
   let tree = render(first, "ses_1")
   assert.deepEqual(buttons(tree), ["Accept", "Reject", "Send 1 decision"], "the other item still asks; the footer offers to send the one decision now")
   assert.ok(texts(tree).includes("Accepted") && texts(tree).includes("Not sent yet"), "a decided item shows its decision and that it has not gone")
   assert.ok(texts(tree).includes("Not sent yet."), "the footer says plainly that the decision has not gone")
-  assert.equal(button(tree, "tasks-fix-login-accept"), undefined, "a decided item asks no more")
+  assert.equal(button(tree, "todos-fix-login-accept"), undefined, "a decided item asks no more")
   assert.equal(panel.tabTitle("ses_1"), "Todos (1)", "the count is of pending items")
   assert.equal(menu().title, "Todos (1)")
 
   // The button sends the one decision, queued, to the session's server.
-  button(tree, "tasks-send").props.onPress()
+  button(tree, "todos-send").props.onPress()
   await settled()
   assert.equal(requests.length, 1)
   const [method, path, body, options] = requests[0]
@@ -361,13 +361,13 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.deepEqual(state(first, "ses_1").items.map((i) => [i.id, i.status, i.sent]), [["fix-login", "accepted", true], ["write-tests", "pending", false]])
   tree = render(first, "ses_1")
   assert.ok(texts(tree).includes("Sent"), "the item shows that its decision has gone")
-  assert.equal(button(tree, "tasks-send"), undefined, "nothing unsent: no footer")
+  assert.equal(button(tree, "todos-send"), undefined, "nothing unsent: no footer")
 }
 
 // --- the last pending item's decision goes out by itself --------------------------------------------------
 {
   clock = 3000
-  button(render(first, "ses_1"), "tasks-write-tests-reject").props.onPress()
+  button(render(first, "ses_1"), "todos-write-tests-reject").props.onPress()
   await settled()
   assert.equal(requests.length, 2)
   const body = requests[1][2]
@@ -380,9 +380,9 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
 
 // --- a failed send keeps the decisions and retries with the same message id --------------------------------
 {
-  tool("tasks_request").call({ items: [{ id: "deploy", title: "Deploy" }] }, as("ses_1"))
+  tool("todos_request").call({ items: [{ id: "deploy", title: "Deploy" }] }, as("ses_1"))
   respond = () => ({ ok: false, status: 503, text: "busy", error: "Service Unavailable" })
-  button(render(first, "ses_1"), "tasks-deploy-accept").props.onPress()
+  button(render(first, "ses_1"), "todos-deploy-accept").props.onPress()
   await settled()
   assert.equal(requests.length, 3)
   assert.deepEqual(toasts.at(-1).slice(0, 2), ["error", "Todos: could not send decisions"])
@@ -394,26 +394,26 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   const failedId = requests[2][2].id
   // A thrown error is the same: nothing sent, a toast, the retry offered.
   respond = () => { throw new Error("socket closed") }
-  button(tree, "tasks-send").props.onPress()
+  button(tree, "todos-send").props.onPress()
   await settled()
   assert.equal(requests.length, 4)
   assert.match(toasts.at(-1)[2], /socket closed/)
   assert.equal(requests[3][2].id, failedId, "the retry of a batch reuses its message id")
   // The retry that gets through marks it sent.
   respond = () => ({ ok: true, status: 200, json: {} })
-  button(render(first, "ses_1"), "tasks-send").props.onPress()
+  button(render(first, "ses_1"), "todos-send").props.onPress()
   await settled()
   assert.equal(requests.length, 5)
   assert.equal(requests[4][2].id, failedId)
   assert.deepEqual(state(first, "ses_1").items.map((i) => [i.id, i.sent]).at(-1), ["deploy", true])
-  assert.equal(button(render(first, "ses_1"), "tasks-send"), undefined)
+  assert.equal(button(render(first, "ses_1"), "todos-send"), undefined)
 }
 
 // --- a Conflict is a send that already landed -------------------------------------------------------------
 {
-  tool("tasks_request").call({ items: [{ id: "audit", title: "Audit" }] }, as("ses_1"))
+  tool("todos_request").call({ items: [{ id: "audit", title: "Audit" }] }, as("ses_1"))
   respond = () => ({ ok: false, status: 409, text: "Prompt message ID conflicts with an existing durable record" })
-  button(render(first, "ses_1"), "tasks-audit-reject").props.onPress()
+  button(render(first, "ses_1"), "todos-audit-reject").props.onPress()
   await settled()
   assert.deepEqual(state(first, "ses_1").items.map((i) => [i.id, i.sent]).at(-1), ["audit", true])
   assert.equal(toasts.length, 2, "no error toast for a Conflict")
@@ -422,25 +422,25 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
 // --- two sends never go at once, and a decision made in flight starts the next batch ----------------------
 {
   const before = requests.length
-  tool("tasks_request").call({ items: [{ id: "one", title: "One" }, { id: "two", title: "Two" }, { id: "three", title: "Three" }] }, as("ses_1"))
-  button(render(first, "ses_1"), "tasks-one-accept").props.onPress()
-  button(render(first, "ses_1"), "tasks-two-accept").props.onPress()
+  tool("todos_request").call({ items: [{ id: "one", title: "One" }, { id: "two", title: "Two" }, { id: "three", title: "Three" }] }, as("ses_1"))
+  button(render(first, "ses_1"), "todos-one-accept").props.onPress()
+  button(render(first, "ses_1"), "todos-two-accept").props.onPress()
   const gate = deferred()
   respond = () => gate.promise
   let tree = render(first, "ses_1")
-  button(tree, "tasks-send").props.onPress()
+  button(tree, "todos-send").props.onPress()
   await flush()
   assert.equal(requests.length, before + 1, "the footer's button sends the two decisions")
   tree = render(first, "ses_1")
   assert.deepEqual(buttons(tree), ["Accept", "Reject", "Sending…"], "while it is on its way the footer says so and does nothing")
   assert.ok(texts(tree).includes("Sending to the agent…"))
-  assert.equal(button(tree, "tasks-send").props.disabled, true)
-  button(tree, "tasks-send").props.onPress()
-  button(tree, "tasks-send").props.onPress()
+  assert.equal(button(tree, "todos-send").props.disabled, true)
+  button(tree, "todos-send").props.onPress()
+  button(tree, "todos-send").props.onPress()
   await flush()
   assert.equal(requests.length, before + 1, "a second and a third click send nothing")
   // The last pending item is decided while the first batch is in flight.
-  button(tree, "tasks-three-reject").props.onPress()
+  button(tree, "todos-three-reject").props.onPress()
   await flush()
   assert.equal(requests.length, before + 1, "nor does the automatic send, while the first is in flight")
   gate.resolve({ ok: true, status: 200, json: {} })
@@ -449,16 +449,16 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.match(requests[before][2].text, /^Todos decisions: Accepted: one One; two Two\.$/)
   assert.match(requests[before + 1][2].text, /^Todos decisions: Rejected: three Three\.$/)
   assert.deepEqual(state(first, "ses_1").items.filter((i) => ["one", "two", "three"].includes(i.id)).map((i) => i.sent), [true, true, true])
-  assert.equal(button(render(first, "ses_1"), "tasks-send"), undefined)
+  assert.equal(button(render(first, "ses_1"), "todos-send"), undefined)
 }
 
 // --- a session the app no longer holds, a remote server, a subagent's call ----------------------------------
 {
   const before = requests.length
   let tree
-  tool("tasks_request").call({ items: [{ id: "x", title: "X" }] }, as("ses_1"))
+  tool("todos_request").call({ items: [{ id: "x", title: "X" }] }, as("ses_1"))
   const held = sessions.splice(0, sessions.length) // every session gone
-  button(render(first, "ses_1"), "tasks-x-accept").props.onPress()
+  button(render(first, "ses_1"), "todos-x-accept").props.onPress()
   await settled()
   assert.equal(requests.length, before, "nothing is sent for a session that is not open")
   assert.deepEqual(toasts.at(-1).slice(0, 3), ["error", "Todos: could not send decisions", "The session is no longer open."])
@@ -467,16 +467,16 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.ok(texts(tree).includes("The last attempt failed. Nothing was sent."), "and says so, as for any failure")
   sessions.push(...held)
   respond = () => ({ ok: true, status: 200, json: {} })
-  button(render(first, "ses_1"), "tasks-send").props.onPress()
+  button(render(first, "ses_1"), "todos-send").props.onPress()
   await settled()
   assert.equal(requests.length, before + 1, "the retry finds the session again")
 
   // A subagent's call is stored for, and opens the panel of, the session it works for.
-  const out = tool("tasks_request").call({ items: [{ id: "remote-task", title: "On the remote server" }] }, as("ses_sub", "ses_2"))
+  const out = tool("todos_request").call({ items: [{ id: "remote-task", title: "On the remote server" }] }, as("ses_sub", "ses_2"))
   assert.equal(out.sessionId, "ses_2")
-  assert.deepEqual(opened.at(-1), ["OpenPanel", "tasks", { sessionId: "ses_2" }])
+  assert.deepEqual(opened.at(-1), ["OpenPanel", "todos", { sessionId: "ses_2" }])
   assert.equal(panel.tabTitle("ses_2"), "Todos (1)")
-  button(render(first, "ses_2"), "tasks-remote-task-accept").props.onPress()
+  button(render(first, "ses_2"), "todos-remote-task-accept").props.onPress()
   await settled()
   assert.deepEqual(requests.at(-1).slice(0, 2), ["POST", "/api/session/ses_2/prompt"])
   assert.deepEqual(requests.at(-1)[3], { server: "streetcats" }, "the prompt goes to the session's own server")
@@ -487,11 +487,11 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
 // --- a lost answer: the batch is kept, and what was decided since waits for the next one ----------------------
 {
   const before = requests.length
-  tool("tasks_request").call({ items: [{ id: "la", title: "Lost A" }, { id: "lb", title: "Later B" }] }, as("ses_1"))
+  tool("todos_request").call({ items: [{ id: "la", title: "Lost A" }, { id: "lb", title: "Later B" }] }, as("ses_1"))
   respond = () => { throw new Error("socket closed") }
-  button(render(first, "ses_1"), "tasks-la-accept").props.onPress()
+  button(render(first, "ses_1"), "todos-la-accept").props.onPress()
   assert.equal(requests.length, before, "one task is still pending: nothing goes by itself")
-  button(render(first, "ses_1"), "tasks-send").props.onPress()
+  button(render(first, "ses_1"), "todos-send").props.onPress()
   await settled()
   assert.equal(requests.length, before + 1)
   const sent = requests.at(-1)[2]
@@ -502,7 +502,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   // not the time of the decision the batch carries.
   clock = clock + 1000
   const decidedAt = state(first, "ses_1").items.find((i) => i.id === "la").decidedAt
-  tool("tasks_request").call({ items: [{ id: "la", title: "Lost A" }] }, as("ses_1"))
+  tool("todos_request").call({ items: [{ id: "la", title: "Lost A" }] }, as("ses_1"))
   assert.deepEqual([state(first, "ses_1").outbox.id, state(first, "ses_1").outbox.text], [sent.id, sent.text])
   assert.equal(state(first, "ses_1").items.find((i) => i.id === "la").decidedAt, decidedAt)
   assert.equal(state(first, "ses_1").items.find((i) => i.id === "la").updatedAt, clock, "the call updated the task all the same")
@@ -510,17 +510,17 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.deepEqual(buttons(tree), ["Accept", "Reject", "Retry sending 1 decision"], "the footer counts the batch that will be sent")
   // The last pending task is decided while that batch is outstanding: the retry carries the same
   // message under the same id, without the new decision, and the new decision follows in its own.
-  button(tree, "tasks-lb-reject").props.onPress()
+  button(tree, "todos-lb-reject").props.onPress()
   await settled()
   respond = () => ({ ok: true, status: 200, json: {} })
-  button(render(first, "ses_1"), "tasks-send").props.onPress()
+  button(render(first, "ses_1"), "todos-send").props.onPress()
   await settled()
   assert.deepEqual([requests.at(-2)[2].id, requests.at(-2)[2].text], [sent.id, sent.text], "the retry is the same message, so the server can answer it with a Conflict")
   assert.match(requests.at(-1)[2].text, /^Todos decisions: Rejected: lb Later B\.$/)
   assert.notEqual(requests.at(-1)[2].id, sent.id, "the later decision is its own message")
   assert.deepEqual(state(first, "ses_1").items.filter((i) => ["la", "lb"].includes(i.id)).map((i) => [i.id, i.sent]), [["la", true], ["lb", true]])
   assert.equal(state(first, "ses_1").outbox, null)
-  assert.equal(button(render(first, "ses_1"), "tasks-send"), undefined)
+  assert.equal(button(render(first, "ses_1"), "todos-send"), undefined)
   // Four messages in all: the one that was lost, its failed automatic retry, the retry that got
   // through, and the later decision. The first decision was never sent under a second id.
   assert.deepEqual(
@@ -537,17 +537,17 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
 // --- a task cleared and made anew under the same id while its decision is in flight ----------------------------
 {
   const before = requests.length
-  tool("tasks_request").call({ items: [{ id: "same", title: "Old same" }] }, as("ses_1"))
+  tool("todos_request").call({ items: [{ id: "same", title: "Old same" }] }, as("ses_1"))
   const gate = deferred()
   respond = () => gate.promise
-  button(render(first, "ses_1"), "tasks-same-accept").props.onPress()
+  button(render(first, "ses_1"), "todos-same-accept").props.onPress()
   await flush()
   assert.equal(requests.length, before + 1)
   const oldId = requests.at(-1)[2].id
   assert.match(requests.at(-1)[2].text, /^Todos decisions: Accepted: same Old same\.$/)
-  tool("tasks_clear").call({}, as("ses_1"))
-  tool("tasks_request").call({ items: [{ id: "same", title: "New same" }] }, as("ses_1"))
-  button(render(first, "ses_1"), "tasks-same-reject").props.onPress()
+  tool("todos_clear").call({}, as("ses_1"))
+  tool("todos_request").call({ items: [{ id: "same", title: "New same" }] }, as("ses_1"))
+  button(render(first, "ses_1"), "todos-same-reject").props.onPress()
   await flush()
   assert.equal(requests.length, before + 1, "nothing new while the first is in flight")
   gate.resolve({ ok: true, status: 200, json: {} })
@@ -563,9 +563,9 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
 // --- a restart with a batch outstanding: the same message, under the same id --------------------------------
 {
   const before = requests.length
-  tool("tasks_request").call({ items: [{ id: "rb", title: "Restart B" }] }, as("ses_1"))
+  tool("todos_request").call({ items: [{ id: "rb", title: "Restart B" }] }, as("ses_1"))
   respond = () => { throw new Error("socket closed") }
-  button(render(first, "ses_1"), "tasks-rb-accept").props.onPress()
+  button(render(first, "ses_1"), "todos-rb-accept").props.onPress()
   await settled()
   assert.equal(requests.length, before + 1)
   const outstanding = state(first, "ses_1").outbox
@@ -575,7 +575,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   respond = () => ({ ok: true, status: 200, json: {} })
   let tree = render(second, "ses_1")
   assert.deepEqual(buttons(tree), ["Send 1 decision"], "the new window offers the batch that did not get through, under a plain Send: it did not see the failure")
-  button(tree, "tasks-send").props.onPress()
+  button(tree, "todos-send").props.onPress()
   await settled()
   assert.deepEqual([requests.at(-1)[2].id, requests.at(-1)[2].text], [outstanding.id, outstanding.text])
   assert.equal(state(second, "ses_1").items.find((i) => i.id === "rb").sent, true)
@@ -585,21 +585,21 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
 // --- a batch that outlives its tasks: the footer stays until the server has it ------------------------------
 {
   const before = requests.length
-  tool("tasks_request").call({ items: [{ id: "gone", title: "Cleared soon" }] }, as("ses_1"))
+  tool("todos_request").call({ items: [{ id: "gone", title: "Cleared soon" }] }, as("ses_1"))
   respond = () => { throw new Error("socket closed") }
-  button(render(first, "ses_1"), "tasks-gone-accept").props.onPress()
+  button(render(first, "ses_1"), "todos-gone-accept").props.onPress()
   await settled()
   assert.equal(requests.length, before + 1)
   const lost = requests.at(-1)[2]
   // The agent clears the list while the answer is missing. The decisions were made: they are still owed.
-  tool("tasks_clear").call({ resolvedOnly: true }, as("ses_1"))
+  tool("todos_clear").call({ resolvedOnly: true }, as("ses_1"))
   assert.deepEqual(state(first, "ses_1").items, [], "every task of the session was decided, so every one is cleared")
   let tree = render(first, "ses_1")
   assert.deepEqual(texts(tree).slice(0, 1), ["No todos need acceptance."], "the list is empty and says so")
   assert.deepEqual(buttons(tree), ["Retry sending 1 decision"], "and the batch that did not get through can still be sent from here")
   assert.ok(texts(tree).includes("The last attempt failed. Nothing was sent."), "with its footer, over the empty state")
   respond = () => ({ ok: true, status: 200, json: {} })
-  button(tree, "tasks-send").props.onPress()
+  button(tree, "todos-send").props.onPress()
   await settled()
   assert.deepEqual([requests.at(-1)[2].id, requests.at(-1)[2].text], [lost.id, lost.text], "the same message, under the same id")
   assert.equal(state(first, "ses_1").outbox, null)
@@ -611,15 +611,15 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
 
 // --- the other two tools ----------------------------------------------------------------------------------
 {
-  const status = tool("tasks_status").call({}, as("ses_2"))
+  const status = tool("todos_status").call({}, as("ses_2"))
   assert.deepEqual(status.items, [{ id: "remote-task", title: "On the remote server", status: "accepted", sent: true }])
   assert.deepEqual(status.counts, { total: 1, pending: 0, accepted: 1, rejected: 0, unsent: 0 })
-  tool("tasks_request").call({ items: [{ id: "later", title: "Later" }] }, as("ses_2"))
-  const cleared = tool("tasks_clear").call({ resolvedOnly: true }, as("ses_2"))
+  tool("todos_request").call({ items: [{ id: "later", title: "Later" }] }, as("ses_2"))
+  const cleared = tool("todos_clear").call({ resolvedOnly: true }, as("ses_2"))
   assert.deepEqual([cleared.removed, cleared.counts.total], [1, 1])
   assert.deepEqual(state(first, "ses_2").items.map((i) => i.id), ["later"], "resolvedOnly keeps the pending one")
   assert.equal(panel.tabTitle("ses_2"), "Todos (1)")
-  const all = tool("tasks_clear").call({}, as("ses_2"))
+  const all = tool("todos_clear").call({}, as("ses_2"))
   assert.deepEqual([all.removed, all.counts], [1, { total: 0, pending: 0, accepted: 0, rejected: 0, unsent: 0 }])
   assert.equal(render(first, "ses_2").children.filter(Boolean).length, 1, "the empty state alone")
   assert.deepEqual(texts(render(first, "ses_2")), ["No todos need acceptance."])
@@ -636,13 +636,13 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
     })
     assert.equal(JSON.stringify(state(first, "ses_1")), stored, "a refused call stores nothing")
   }
-  refuse("tasks_request", { items: [] }, /at least one item/)
-  refuse("tasks_request", { items: [{ title: "" }] }, /items\[0\]\.title must be a non-empty string/)
-  refuse("tasks_request", { items: [{ id: "Not A Slug", title: "x" }] }, /items\[0\]\.id must be a slug/)
-  refuse("tasks_request", { items: [{ id: "dup", title: "x" }, { id: "dup", title: "y" }] }, /names the id "dup" twice/)
-  refuse("tasks_request", { items: [{ title: "x", status: "accepted" }] }, /has no field "status"/)
-  refuse("tasks_request", { items: "x" }, /items must be an array/)
-  refuse("tasks_clear", { resolvedOnly: "yes" }, /resolvedOnly must be true or false/)
+  refuse("todos_request", { items: [] }, /at least one item/)
+  refuse("todos_request", { items: [{ title: "" }] }, /items\[0\]\.title must be a non-empty string/)
+  refuse("todos_request", { items: [{ id: "Not A Slug", title: "x" }] }, /items\[0\]\.id must be a slug/)
+  refuse("todos_request", { items: [{ id: "dup", title: "x" }, { id: "dup", title: "y" }] }, /names the id "dup" twice/)
+  refuse("todos_request", { items: [{ title: "x", status: "accepted" }] }, /has no field "status"/)
+  refuse("todos_request", { items: "x" }, /items must be an array/)
+  refuse("todos_clear", { resolvedOnly: "yes" }, /resolvedOnly must be true or false/)
   assert.equal(opened.length, openedBefore, "a refused call opens nothing")
 }
 
@@ -651,49 +651,49 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   routeTo(sessions[1])
   assert.equal(menu().opened("ses_2"), true, "opened by the request above")
   command.run()
-  assert.deepEqual(opened.at(-1), ["TogglePanel", "tasks", { sessionId: "ses_2" }])
+  assert.deepEqual(opened.at(-1), ["TogglePanel", "todos", { sessionId: "ses_2" }])
   assert.equal(menu().opened("ses_2"), false, "toggled closed")
   command.run()
   assert.equal(menu().opened("ses_2"), true, "and open again")
   menu().run("ses_1")
-  assert.deepEqual(opened.at(-1), ["OpenPanel", "tasks", { sessionId: "ses_1" }])
+  assert.deepEqual(opened.at(-1), ["OpenPanel", "todos", { sessionId: "ses_1" }])
   assert.equal(menu().opened("ses_1"), true)
   menu().run()
-  assert.deepEqual(opened.at(-1), ["OpenPanel", "tasks", { sessionId: "ses_2" }], "without an id, the routed session")
+  assert.deepEqual(opened.at(-1), ["OpenPanel", "todos", { sessionId: "ses_2" }], "without an id, the routed session")
 }
 
 // --- the composer pill: nothing unless tasks are pending, the count when they are, and a way in ----------------
 {
   const props = { sessionId: "ses_3", directory: "/c" }
   assert.equal(pillView(first, props), null, "no pending tasks: no pill")
-  tool("tasks_request").call({ items: [{ id: "p1", title: "One" }] }, as("ses_3"))
+  tool("todos_request").call({ items: [{ id: "p1", title: "One" }] }, as("ses_3"))
   assert.deepEqual(pillView(first, props), {
     label: "1 todo for you",
     icon: "circle-check",
     tone: "warning",
     title: "Open the Todos panel: 1 todo for you",
   })
-  tool("tasks_request").call({ items: [{ id: "p2", title: "Two" }, { id: "p3", title: "Three" }] }, as("ses_3"))
+  tool("todos_request").call({ items: [{ id: "p2", title: "Two" }, { id: "p3", title: "Three" }] }, as("ses_3"))
   assert.equal(pillView(first, props).label, "3 todos for you")
-  button(render(first, "ses_3"), "tasks-p1-accept").props.onPress()
+  button(render(first, "ses_3"), "todos-p1-accept").props.onPress()
   assert.equal(pillView(first, props).label, "2 todos for you", "a decision lowers the count at once")
-  button(render(first, "ses_3"), "tasks-p2-reject").props.onPress()
-  button(render(first, "ses_3"), "tasks-p3-accept").props.onPress()
+  button(render(first, "ses_3"), "todos-p2-reject").props.onPress()
+  button(render(first, "ses_3"), "todos-p3-accept").props.onPress()
   await settled()
   assert.equal(pillView(first, props), null, "every task decided: no pill, though the tasks are still listed")
   // A request that only updates the stored tasks, all decided, adds nothing pending.
-  tool("tasks_request").call({ items: [{ id: "p1", title: "One again" }] }, as("ses_3"))
+  tool("todos_request").call({ items: [{ id: "p1", title: "One again" }] }, as("ses_3"))
   assert.equal(pillView(first, props), null)
-  tool("tasks_request").call({ items: [{ id: "p4", title: "Four" }, { id: "p5", title: "Five" }] }, as("ses_3"))
-  tool("tasks_request").call({ items: [{ id: "p1", title: "One once more" }] }, as("ses_3"))
+  tool("todos_request").call({ items: [{ id: "p4", title: "Four" }, { id: "p5", title: "Five" }] }, as("ses_3"))
+  tool("todos_request").call({ items: [{ id: "p1", title: "One once more" }] }, as("ses_3"))
   assert.equal(pillView(first, props).label, "2 todos for you", "an update changes nothing")
-  tool("tasks_clear").call({ resolvedOnly: true }, as("ses_3"))
+  tool("todos_clear").call({ resolvedOnly: true }, as("ses_3"))
   assert.equal(pillView(first, props).label, "2 todos for you", "clearing the decided tasks leaves the pending ones")
-  tool("tasks_clear").call({}, as("ses_3"))
+  tool("todos_clear").call({}, as("ses_3"))
   assert.equal(pillView(first, props), null, "cleared: no pill")
   // Another session's tasks are not this session's pill.
   assert.equal(pillView(first, props), null, "nothing pending here")
-  tool("tasks_request").call({ items: [{ id: "other", title: "Elsewhere" }] }, as("ses_2"))
+  tool("todos_request").call({ items: [{ id: "other", title: "Elsewhere" }] }, as("ses_2"))
   assert.equal(pillView(first, props), null, "a pill is per session")
   assert.equal(pillView(first, { sessionId: "ses_2", directory: "/b" }).label, "1 todo for you")
   assert.equal(pillView(first, { sessionId: "", directory: "/c" }), null, "no session: no pill")
@@ -702,7 +702,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   // A click opens the panel of that session, and nothing else.
   const openedBefore = opened.length
   first.pills[0].run(props)
-  assert.deepEqual(opened.slice(openedBefore), [["OpenPanel", "tasks", { sessionId: "ses_3" }]])
+  assert.deepEqual(opened.slice(openedBefore), [["OpenPanel", "todos", { sessionId: "ses_3" }]])
 }
 
 // --- the notification: only for what is new and pending, once for a session and a batch ------------------------
@@ -713,11 +713,11 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.ok(addedRequests > 5)
   const before = notifications.length
   const expectNote = model.notification("ses_3", 2, ["n1", "n2"], "local")
-  tool("tasks_request").call({ items: [{ id: "n1", title: "One" }, { id: "n2", title: "Two" }] }, as("ses_3"))
+  tool("todos_request").call({ items: [{ id: "n1", title: "One" }, { id: "n2", title: "Two" }] }, as("ses_3"))
   assert.equal(notifications.length, before + 1)
   assert.deepEqual(notifications.at(-1), expectNote, "the spec is the model's, with the pending count of the whole list")
   const firstNote = notifications.at(-1)
-  assert.match(firstNote.id, /^opencode-tasks:ses_3:[0-9a-f]{16}$/)
+  assert.match(firstNote.id, /^opencode-todos:ses_3:[0-9a-f]{16}$/)
   assert.deepEqual(firstNote, {
     id: firstNote.id,
     title: "Todos",
@@ -726,26 +726,26 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
     server: "local",
   })
   // The same request again updates the stored tasks and adds nothing: quiet.
-  tool("tasks_request").call({ items: [{ id: "n1", title: "One again" }, { id: "n2", title: "Two" }] }, as("ses_3"))
+  tool("todos_request").call({ items: [{ id: "n1", title: "One again" }, { id: "n2", title: "Two" }] }, as("ses_3"))
   assert.equal(notifications.length, before + 1, "a request that adds nothing does not notify")
   // A request that adds a task notifies once more, under another key.
-  tool("tasks_request").call({ items: [{ id: "n3", title: "Three" }] }, as("ses_3"))
+  tool("todos_request").call({ items: [{ id: "n3", title: "Three" }] }, as("ses_3"))
   assert.equal(notifications.length, before + 2)
   assert.equal(notifications.at(-1).body, "3 todos for you in the Todos panel")
   assert.notEqual(notifications.at(-1).id, firstNote.id)
   // Asking for the first two again, replacing the third: nothing new, so quiet.
-  tool("tasks_request").call({ items: [{ id: "n1", title: "One" }, { id: "n2", title: "Two" }], replace: true }, as("ses_3"))
+  tool("todos_request").call({ items: [{ id: "n1", title: "One" }, { id: "n2", title: "Two" }], replace: true }, as("ses_3"))
   assert.equal(notifications.length, before + 2)
   // Decisions, their send and a clear are quiet. (The replace above left these two.)
   assert.deepEqual(state(first, "ses_3").items.map((i) => i.id), ["n1", "n2"])
-  button(render(first, "ses_3"), "tasks-n1-accept").props.onPress()
-  button(render(first, "ses_3"), "tasks-n2-reject").props.onPress()
+  button(render(first, "ses_3"), "todos-n1-accept").props.onPress()
+  button(render(first, "ses_3"), "todos-n2-reject").props.onPress()
   await settled()
   assert.equal(requests.at(-1)[2].text, "Todos decisions: Accepted: n1 One. Rejected: n2 Two.", "the decisions were sent")
-  tool("tasks_clear").call({}, as("ses_3"))
+  tool("todos_clear").call({}, as("ses_3"))
   assert.equal(notifications.length, before + 2, "decisions, their send and clears are quiet")
   // A subagent's request notifies for the session it works for, on that session's server.
-  const remote = tool("tasks_request").call({ items: [{ id: "remote-note", title: "Remote" }] }, as("ses_sub", "ses_2"))
+  const remote = tool("todos_request").call({ items: [{ id: "remote-note", title: "Remote" }] }, as("ses_sub", "ses_2"))
   assert.equal(remote.added.length, 1)
   assert.equal(notifications.length, before + 3)
   assert.deepEqual(notifications.at(-1), {
@@ -756,13 +756,13 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
     server: "streetcats",
   })
   // A session the app does not hold is still notified, without a server to open.
-  tool("tasks_request").call({ items: [{ id: "ghost", title: "Ghost" }] }, as("ses_ghost"))
+  tool("todos_request").call({ items: [{ id: "ghost", title: "Ghost" }] }, as("ses_ghost"))
   assert.equal(notifications.length, before + 4)
   assert.equal(notifications.at(-1).sessionId, "ses_ghost")
   assert.equal(Object.hasOwn(notifications.at(-1), "server"), false)
   // A refused request notifies nothing.
   const held = notifications.length
-  assert.throws(() => tool("tasks_request").call({ items: [] }, as("ses_3")), /at least one item/)
+  assert.throws(() => tool("todos_request").call({ items: [] }, as("ses_3")), /at least one item/)
   assert.equal(notifications.length, held)
 }
 
@@ -772,7 +772,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   entry.__setup(second.ctx)
   assert.equal(second.panels[0].tabTitle("ses_1"), "Todos", "nothing pending in that session by now")
   assert.deepEqual(texts(render(second, "ses_1")), texts(render(first, "ses_1")), "the new window draws what the first one does")
-  const request = second.tools.find((t) => t.name === "tasks_request").call({ items: [{ id: "again", title: "Again" }] }, as("ses_1"))
+  const request = second.tools.find((t) => t.name === "todos_request").call({ items: [{ id: "again", title: "Again" }] }, as("ses_1"))
   assert.equal(request.added.length, 1)
   // Its pill reads the same store: what was asked in the first window shows in the second.
   assert.equal(pillView(second, { sessionId: "ses_1", directory: "/a" }).label, "1 todo for you")
@@ -786,108 +786,108 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   const longDetail = "The button does nothing. ".repeat(20).trim()
   const list = [{ id: "wide", title: longTitle, detail: longDetail }, { id: "narrow", title: "Write tests" }, { id: "brief", title: "Ship it", detail: "One line" }]
   const requestedAt = clock
-  tool("tasks_request").call({ items: list }, as("ses_9"))
+  tool("todos_request").call({ items: list }, as("ses_9"))
   const draw = () => render(third, "ses_9")
   const node = (tree, type, key) => find(tree, type).find((n) => n.props.key === key)
   const text = (tree, key) => node(tree, "text", key)
-  const pressText = (tree, id) => node(tree, "col", `tasks-${id}-text`).props.onPress()
+  const pressText = (tree, id) => node(tree, "col", `todos-${id}-text`).props.onPress()
 
   // Closed by default: one line of title, two of detail, an affordance, and a pressable text column.
   let tree = draw()
-  assert.equal(text(tree, "tasks-wide-title").props.truncate, true, "closed: the title is one line")
-  assert.equal(text(tree, "tasks-wide-detail").props.maxLines, 2, "closed: the detail is two lines")
-  assert.equal(text(tree, "tasks-wide-toggle").content, "Show more ▸", "closed: the affordance says more")
-  const pressable = node(tree, "col", "tasks-wide-text").props
+  assert.equal(text(tree, "todos-wide-title").props.truncate, true, "closed: the title is one line")
+  assert.equal(text(tree, "todos-wide-detail").props.maxLines, 2, "closed: the detail is two lines")
+  assert.equal(text(tree, "todos-wide-toggle").content, "Show more ▸", "closed: the affordance says more")
+  const pressable = node(tree, "col", "todos-wide-text").props
   assert.deepEqual([pressable.role, pressable.focusable, pressable.cursor, typeof pressable.onPress], ["button", true, "pointer", "function"], "the text column is a focusable button")
   assert.deepEqual([typeof pressable.label, typeof pressable.help], ["string", "string"], "with a label and a tooltip")
   assert.deepEqual([pressable.grow, pressable.shrink, pressable.minW], [1, true, 0], "the text column may shrink to nothing, so long text wraps instead of pushing the buttons out")
-  assert.equal(Object.hasOwn(text(tree, "tasks-wide-title").props, "wrap"), false, "closed: the title is left to truncate")
-  assert.equal(Object.hasOwn(text(tree, "tasks-wide-detail").props, "wrap"), false, "closed: the detail is left to its two lines")
-  const addedTime = (tree, id) => text(tree, `tasks-${id}-time`)
+  assert.equal(Object.hasOwn(text(tree, "todos-wide-title").props, "wrap"), false, "closed: the title is left to truncate")
+  assert.equal(Object.hasOwn(text(tree, "todos-wide-detail").props, "wrap"), false, "closed: the detail is left to its two lines")
+  const addedTime = (tree, id) => text(tree, `todos-${id}-time`)
   const addedText = (id) => `Added mock-date(${state(first, "ses_9").items.find((i) => i.id === id).createdAt},monthDayTime)`
   const firstTime = addedText("wide")
   assert.equal(firstTime, `Added mock-date(${requestedAt},monthDayTime)`, "the tasks were stored at the clock they were requested at")
   for (const id of ["wide", "narrow", "brief"]) assert.equal(addedTime(tree, id).content, firstTime, `${id}: its time as the host formats it, in the monthDayTime style`)
-  assert.deepEqual([node(tree, "row", "tasks-wide-meta").props.justify, node(tree, "row", "tasks-wide-meta").props.w], ["between", "full"], "the affordance and the time sit at the two ends of one line")
-  assert.equal(node(tree, "row", "tasks-wide-meta").props.onPress, undefined, "that line takes no press of its own")
-  assert.deepEqual(node(tree, "row", "tasks-wide-meta").children.map((child) => child.props.key), ["tasks-wide-toggle", "tasks-wide-time"], "the affordance and the time are that row's two children")
+  assert.deepEqual([node(tree, "row", "todos-wide-meta").props.justify, node(tree, "row", "todos-wide-meta").props.w], ["between", "full"], "the affordance and the time sit at the two ends of one line")
+  assert.equal(node(tree, "row", "todos-wide-meta").props.onPress, undefined, "that line takes no press of its own")
+  assert.deepEqual(node(tree, "row", "todos-wide-meta").children.map((child) => child.props.key), ["todos-wide-toggle", "todos-wide-time"], "the affordance and the time are that row's two children")
   assert.deepEqual(texts(tree).slice(0, 6), [longTitle, longDetail, "Show more ▸", addedText("wide"), "Write tests", "Show more ▸"], "the list stays compact: each task, its affordance and its time")
-  assert.equal(node(tree, "row", "tasks-wide").props.onPress, undefined, "the row takes no press")
-  assert.equal(node(tree, "row", "tasks-wide-side").props.onPress, undefined, "the buttons' column takes no press")
+  assert.equal(node(tree, "row", "todos-wide").props.onPress, undefined, "the row takes no press")
+  assert.equal(node(tree, "row", "todos-wide-side").props.onPress, undefined, "the buttons' column takes no press")
 
   // One click opens that task: the whole title, the whole detail, the affordance says less.
   pressText(tree, "wide")
   tree = draw()
-  assert.equal(text(tree, "tasks-wide-title").props.truncate, false, "open: the whole title")
+  assert.equal(text(tree, "todos-wide-title").props.truncate, false, "open: the whole title")
   assert.equal(addedTime(tree, "wide").content, addedText("wide"), "the time stays while open")
-  assert.equal(Object.hasOwn(text(tree, "tasks-wide-detail").props, "maxLines"), false, "open: no line limit on the detail")
-  assert.equal(text(tree, "tasks-wide-detail").content, longDetail, "open: the whole detail")
-  assert.equal(text(tree, "tasks-wide-title").props.wrap, true, "open: the title wraps")
-  assert.equal(text(tree, "tasks-wide-detail").props.wrap, true, "open: the detail wraps")
-  assert.equal(text(tree, "tasks-wide-toggle").content, "Show less ▾", "open: the affordance says less")
-  assert.equal(node(tree, "col", "tasks-wide-text").props.label, "Fold this to-do back", "open: the label follows")
-  assert.equal(text(tree, "tasks-narrow-title").props.truncate, true, "one task opened leaves the others closed")
-  assert.equal(text(tree, "tasks-brief-detail").props.maxLines, 2)
-  assert.equal(text(tree, "tasks-narrow-toggle").content, "Show more ▸")
+  assert.equal(Object.hasOwn(text(tree, "todos-wide-detail").props, "maxLines"), false, "open: no line limit on the detail")
+  assert.equal(text(tree, "todos-wide-detail").content, longDetail, "open: the whole detail")
+  assert.equal(text(tree, "todos-wide-title").props.wrap, true, "open: the title wraps")
+  assert.equal(text(tree, "todos-wide-detail").props.wrap, true, "open: the detail wraps")
+  assert.equal(text(tree, "todos-wide-toggle").content, "Show less ▾", "open: the affordance says less")
+  assert.equal(node(tree, "col", "todos-wide-text").props.label, "Fold this to-do back", "open: the label follows")
+  assert.equal(text(tree, "todos-narrow-title").props.truncate, true, "one task opened leaves the others closed")
+  assert.equal(text(tree, "todos-brief-detail").props.maxLines, 2)
+  assert.equal(text(tree, "todos-narrow-toggle").content, "Show more ▸")
 
   // A store update redraws the list and keeps what was opened.
   clock += 1000
-  tool("tasks_request").call({ items: [...list, { id: "late", title: "Added later" }] }, as("ses_9"))
+  tool("todos_request").call({ items: [...list, { id: "late", title: "Added later" }] }, as("ses_9"))
   tree = draw()
-  assert.equal(text(tree, "tasks-wide-title").props.truncate, false, "an opened task stays open across a store update")
-  assert.equal(text(tree, "tasks-late-title").props.truncate, true, "and a task added since is closed")
+  assert.equal(text(tree, "todos-wide-title").props.truncate, false, "an opened task stays open across a store update")
+  assert.equal(text(tree, "todos-late-title").props.truncate, true, "and a task added since is closed")
   assert.equal(addedTime(tree, "wide").content, firstTime, "an update does not rewrite the time a task was added")
   assert.equal(addedTime(tree, "late").content, `Added mock-date(${clock},monthDayTime)`, "and a task added since shows the new time")
 
   // A second click folds it.
   pressText(tree, "wide")
   tree = draw()
-  assert.equal(text(tree, "tasks-wide-title").props.truncate, true, "a second click folds the task")
-  assert.equal(text(tree, "tasks-wide-detail").props.maxLines, 2)
-  assert.equal(text(tree, "tasks-wide-toggle").content, "Show more ▸")
+  assert.equal(text(tree, "todos-wide-title").props.truncate, true, "a second click folds the task")
+  assert.equal(text(tree, "todos-wide-detail").props.maxLines, 2)
+  assert.equal(text(tree, "todos-wide-toggle").content, "Show more ▸")
   assert.equal(addedTime(tree, "wide").content, firstTime, "and stays when it is folded")
 
   // Accept and Reject decide without opening or folding.
   const sentBefore = requests.length
-  button(tree, "tasks-brief-accept").props.onPress()
+  button(tree, "todos-brief-accept").props.onPress()
   tree = draw()
   assert.ok(texts(tree).includes("Accepted"), "Accept decided the task")
-  assert.equal(text(tree, "tasks-brief-title").props.truncate, true, "and did not open it")
-  assert.equal(text(tree, "tasks-brief-toggle").content, "Show more ▸")
-  button(tree, "tasks-narrow-reject").props.onPress()
+  assert.equal(text(tree, "todos-brief-title").props.truncate, true, "and did not open it")
+  assert.equal(text(tree, "todos-brief-toggle").content, "Show more ▸")
+  button(tree, "todos-narrow-reject").props.onPress()
   tree = draw()
   assert.ok(texts(tree).includes("Rejected"), "Reject decided the task")
-  assert.equal(text(tree, "tasks-narrow-title").props.truncate, true, "and did not open it")
+  assert.equal(text(tree, "todos-narrow-title").props.truncate, true, "and did not open it")
   assert.equal(requests.length, sentBefore, "with a task still pending, nothing was sent")
 
   // A decided task opens too, and folds again.
   pressText(tree, "brief")
   tree = draw()
-  assert.equal(text(tree, "tasks-brief-title").props.truncate, false, "a decided task opens")
-  assert.equal(Object.hasOwn(text(tree, "tasks-brief-detail").props, "maxLines"), false)
-  assert.equal(text(tree, "tasks-brief-toggle").content, "Show less ▾")
+  assert.equal(text(tree, "todos-brief-title").props.truncate, false, "a decided task opens")
+  assert.equal(Object.hasOwn(text(tree, "todos-brief-detail").props, "maxLines"), false)
+  assert.equal(text(tree, "todos-brief-toggle").content, "Show less ▾")
   pressText(tree, "brief")
   tree = draw()
-  assert.equal(text(tree, "tasks-brief-title").props.truncate, true, "and folds again")
+  assert.equal(text(tree, "todos-brief-title").props.truncate, true, "and folds again")
   assert.ok(texts(tree).includes("Accepted"), "still showing its decision")
 
   // A task stored without a time shows none: nothing of 1970.
   const heldZero = store.get("ses_9")
   store.set("ses_9", { ...heldZero, items: heldZero.items.map((item) => (item.id === "late" ? { ...item, createdAt: 0 } : item)) })
   tree = draw()
-  assert.equal(node(tree, "text", "tasks-late-time"), undefined, "a task stored with createdAt 0 shows no time")
+  assert.equal(node(tree, "text", "todos-late-time"), undefined, "a task stored with createdAt 0 shows no time")
   assert.equal(texts(tree).some((line) => line.startsWith("Added mock-date(0")), false)
 
   // A detail longer than 1000 characters, as an older store may hold, is cut to 1000 and marked.
   const held = store.get("ses_9")
   store.set("ses_9", { ...held, items: held.items.map((item) => (item.id === "late" ? { ...item, detail: "x".repeat(1200) } : item)) })
   pressText(draw(), "late")
-  assert.equal(text(draw(), "tasks-late-detail").content.length, 1001, "1000 characters and a mark")
+  assert.equal(text(draw(), "todos-late-detail").content.length, 1001, "1000 characters and a mark")
 
   // What is open belongs to one window: a new one draws the same tasks closed.
   const fourth = createContext()
   entry.__setup(fourth.ctx)
-  assert.equal(text(render(fourth, "ses_9"), "tasks-late-title").props.truncate, true, "a new window starts closed")
+  assert.equal(text(render(fourth, "ses_9"), "todos-late-title").props.truncate, true, "a new window starts closed")
 }
 
 // --- a clear or a replace never drops a decision the agent has not received --------------------------------
@@ -896,12 +896,12 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.deepEqual([state(first, "ses_3").items, state(first, "ses_3").outbox], [[], null])
   const props = { sessionId: "ses_3", directory: "/c" }
   let seen = requests.length
-  tool("tasks_request").call({ items: [{ id: "da", title: "Dropped A" }, { id: "db", title: "Dropped B" }] }, as("ses_3"))
-  button(render(first, "ses_3"), "tasks-da-accept").props.onPress()
+  tool("todos_request").call({ items: [{ id: "da", title: "Dropped A" }, { id: "db", title: "Dropped B" }] }, as("ses_3"))
+  button(render(first, "ses_3"), "todos-da-accept").props.onPress()
   assert.equal(requests.length, seen, "one task is still pending: nothing has gone, and no batch waits")
 
   // The agent clears the decided task before its decision was sent.
-  const cleared = tool("tasks_clear").call({ resolvedOnly: true }, as("ses_3"))
+  const cleared = tool("todos_clear").call({ resolvedOnly: true }, as("ses_3"))
   assert.deepEqual([cleared.removed, cleared.counts], [1, { total: 1, pending: 1, accepted: 0, rejected: 0, unsent: 0 }], "the counts are of the listed tasks")
   assert.deepEqual(state(first, "ses_3").items.map((i) => i.id), ["db"], "the task is gone from the list")
   assert.match(state(first, "ses_3").outbox.text, /^Todos decisions: Accepted: da Dropped A\.$/, "and its decision is the waiting batch")
@@ -911,28 +911,28 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.deepEqual(buttons(tree), ["Accept", "Reject", "Send 1 decision"], "the footer offers the decision that would have been lost")
   assert.ok(texts(tree).includes("Not sent yet."), "under a plain Send: nothing failed")
   assert.equal(requests.length, seen, "the clear itself sends nothing")
-  button(tree, "tasks-send").props.onPress()
+  button(tree, "todos-send").props.onPress()
   await settled()
   assert.match(requests.at(-1)[2].text, /^Todos decisions: Accepted: da Dropped A\.$/)
   assert.deepEqual(requests.at(-1).slice(0, 2), ["POST", "/api/session/ses_3/prompt"])
   assert.equal(requests.length, seen + 1, "the decision reaches the agent once")
   assert.equal(state(first, "ses_3").outbox, null)
-  assert.equal(button(render(first, "ses_3"), "tasks-send"), undefined, "sent: the footer is gone")
+  assert.equal(button(render(first, "ses_3"), "todos-send"), undefined, "sent: the footer is gone")
   assert.deepEqual(state(first, "ses_3").items.map((i) => [i.id, i.status]), [["db", "pending"]], "and the pending task is still there to decide")
 
   // A full clear the same way, over the empty list; the pill goes, the footer stays until the send.
   seen = requests.length
-  tool("tasks_request").call({ items: [{ id: "dc", title: "Dropped C" }] }, as("ses_3"))
-  button(render(first, "ses_3"), "tasks-dc-reject").props.onPress()
+  tool("todos_request").call({ items: [{ id: "dc", title: "Dropped C" }] }, as("ses_3"))
+  button(render(first, "ses_3"), "todos-dc-reject").props.onPress()
   assert.equal(requests.length, seen)
-  const all = tool("tasks_clear").call({}, as("ses_3"))
+  const all = tool("todos_clear").call({}, as("ses_3"))
   assert.deepEqual([all.removed, all.counts.total, state(first, "ses_3").items], [2, 0, []])
   assert.equal(pillView(first, props), null, "nothing is pending: no pill")
   assert.equal(first.panels[0].tabTitle("ses_3"), "Todos")
   tree = render(first, "ses_3")
   assert.deepEqual(texts(tree).slice(0, 1), ["No todos need acceptance."], "the list is empty and says so")
   assert.deepEqual(buttons(tree), ["Send 1 decision"], "and the decision that has not gone can still be sent from here")
-  button(tree, "tasks-send").props.onPress()
+  button(tree, "todos-send").props.onPress()
   await settled()
   assert.match(requests.at(-1)[2].text, /^Todos decisions: Rejected: dc Dropped C\.$/)
   assert.deepEqual([state(first, "ses_3").items, state(first, "ses_3").outbox], [[], null])
@@ -940,16 +940,16 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
 
   // A replace that drops a decided task keeps its decision the same way; the named task stays.
   seen = requests.length
-  tool("tasks_request").call({ items: [{ id: "ra", title: "R A" }, { id: "rb", title: "R B" }] }, as("ses_3"))
-  button(render(first, "ses_3"), "tasks-ra-accept").props.onPress()
-  const replaced = tool("tasks_request").call({ items: [{ id: "rb", title: "R B, revised" }], replace: true }, as("ses_3"))
+  tool("todos_request").call({ items: [{ id: "ra", title: "R A" }, { id: "rb", title: "R B" }] }, as("ses_3"))
+  button(render(first, "ses_3"), "todos-ra-accept").props.onPress()
+  const replaced = tool("todos_request").call({ items: [{ id: "rb", title: "R B, revised" }], replace: true }, as("ses_3"))
   assert.deepEqual([replaced.removed, replaced.updated, replaced.added], [1, ["rb"], []])
   assert.deepEqual(state(first, "ses_3").items.map((i) => [i.id, i.title]), [["rb", "R B, revised"]])
   assert.match(state(first, "ses_3").outbox.text, /^Todos decisions: Accepted: ra R A\.$/)
   assert.equal(requests.length, seen, "a request sends nothing, a replace included")
   tree = render(first, "ses_3")
   assert.deepEqual(buttons(tree), ["Accept", "Reject", "Send 1 decision"])
-  button(tree, "tasks-send").props.onPress()
+  button(tree, "todos-send").props.onPress()
   await settled()
   assert.match(requests.at(-1)[2].text, /^Todos decisions: Accepted: ra R A\.$/)
   assert.equal(state(first, "ses_3").outbox, null)
@@ -958,18 +958,18 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   // leaves that task listed, and its decision goes out right after the retry.
   seen = requests.length
   respond = () => { throw new Error("socket closed") }
-  button(render(first, "ses_3"), "tasks-rb-reject").props.onPress()
+  button(render(first, "ses_3"), "todos-rb-reject").props.onPress()
   await settled()
   const lost = requests.at(-1)[2]
   assert.match(lost.text, /^Todos decisions: Rejected: rb R B, revised\.$/)
   assert.equal(state(first, "ses_3").outbox.id, lost.id)
-  tool("tasks_request").call({ items: [{ id: "ha", title: "Held A" }] }, as("ses_3"))
-  button(render(first, "ses_3"), "tasks-ha-accept").props.onPress()
+  tool("todos_request").call({ items: [{ id: "ha", title: "Held A" }] }, as("ses_3"))
+  button(render(first, "ses_3"), "todos-ha-accept").props.onPress()
   await settled()
   assert.equal(requests.length, seen + 2, "the last decision retries the waiting batch, once")
   assert.equal(requests.at(-1)[2].id, lost.id, "under its own id")
   assert.deepEqual([state(first, "ses_3").outbox.id, state(first, "ses_3").items.map((i) => [i.id, i.status, i.sent])], [lost.id, [["rb", "rejected", false], ["ha", "accepted", false]]])
-  const held = tool("tasks_clear").call({}, as("ses_3"))
+  const held = tool("todos_clear").call({}, as("ses_3"))
   assert.deepEqual([held.removed, held.counts], [1, { total: 1, pending: 0, accepted: 1, rejected: 0, unsent: 1 }], "the task decided since stays: its decision is in no batch yet")
   assert.deepEqual(state(first, "ses_3").items.map((i) => [i.id, i.status, i.sent]), [["ha", "accepted", false]])
   assert.equal(state(first, "ses_3").outbox.id, lost.id, "and the waiting batch is not touched")
@@ -977,15 +977,15 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.deepEqual(buttons(tree), ["Retry sending 1 decision"], "the footer counts the batch that the retry carries")
   assert.equal(pillView(first, props), null, "nothing is pending: no pill for a decision that waits")
   respond = () => ({ ok: true, status: 200, json: {} })
-  button(tree, "tasks-send").props.onPress()
+  button(tree, "todos-send").props.onPress()
   await settled()
   assert.deepEqual(requests.slice(seen + 2).map((r) => r[2].text), [lost.text, "Todos decisions: Accepted: ha Held A."], "the retry, then the held decision in its own message")
   assert.notEqual(requests.at(-1)[2].id, lost.id)
   assert.deepEqual([state(first, "ses_3").items.map((i) => [i.id, i.sent]), state(first, "ses_3").outbox], [[["ha", true]], null])
-  assert.equal(button(render(first, "ses_3"), "tasks-send"), undefined, "both batches through: no footer")
+  assert.equal(button(render(first, "ses_3"), "todos-send"), undefined, "both batches through: no footer")
   // Everything has reached the agent: a clear now empties the list, and nothing waits.
   seen = requests.length
-  const done = tool("tasks_clear").call({}, as("ses_3"))
+  const done = tool("todos_clear").call({}, as("ses_3"))
   assert.deepEqual([done.removed, done.counts.total, state(first, "ses_3").outbox], [1, 0, null])
   assert.deepEqual(texts(render(first, "ses_3")), ["No todos need acceptance."])
   assert.equal(requests.length, seen, "the clear sent nothing")

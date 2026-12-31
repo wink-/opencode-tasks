@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Installs or updates the opencode-tasks Desktop GUI plugin for OpenCode Desktop on Linux and macOS.
+# Installs or updates the opencode-todos Desktop GUI plugin for OpenCode Desktop on Linux and macOS.
 #
 # Downloads gui/plugin.toml, gui/init.js, gui/model.js and gui/panel.js from a ref (main, a tag or a commit) of the public
 # repository into the plugin folder OpenCode Desktop scans beside its data directory:
-#   Linux:   ~/.local/share/rune-opencode/plugins/opencode-tasks
-#   macOS:   ~/Library/Application Support/rune-opencode/plugins/opencode-tasks
+#   Linux:   ~/.local/share/rune-opencode/plugins/opencode-todos
+#   macOS:   ~/Library/Application Support/rune-opencode/plugins/opencode-todos
 # That folder is a Desktop user tier (plugin_host/runtime/sources.rs, `scan_roots`), separate from the server's
 # own ~/.config/opencode/plugins, so the server never tries to load the GUI half.
 # Afterwards reload plugins in Desktop (Settings > Extensions > Plugins > Reload, or restart Desktop) and enable
@@ -15,14 +15,14 @@
 set -euo pipefail
 
 ref="${1:-main}"
-id="opencode-tasks"
+id="opencode-todos"
 case "$(uname -s)" in
   Linux) base="${XDG_DATA_HOME:-$HOME/.local/share}" ;;
   Darwin) base="$HOME/Library/Application Support" ;;
   *) echo "unsupported system: $(uname -s); on Windows use scripts/install-windows.ps1 -Ref main" >&2; exit 1 ;;
 esac
 dest="$base/rune-opencode/plugins/$id"
-base_url="https://raw.githubusercontent.com/wink-/opencode-tasks/$ref/gui"
+base_url="https://raw.githubusercontent.com/wink-/opencode-todos/$ref/gui"
 
 mkdir -p "$dest"
 for file in plugin.toml init.js model.js panel.js; do

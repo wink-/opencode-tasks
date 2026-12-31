@@ -1,4 +1,4 @@
-# Evaluation Criteria — opencode-tasks
+# Evaluation Criteria — opencode-todos
 
 ## Objective gate
 

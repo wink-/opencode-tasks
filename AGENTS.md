@@ -1,7 +1,9 @@
-# Project Agent Instructions — opencode-tasks
+# Project Agent Instructions — opencode-todos
 
 Lab-wide rules live in `~/AGENTS.md`; read them first. This file covers only
-project-specific instructions for **opencode-tasks**.
+project-specific instructions for **opencode-todos** (workspace: `~/lab/workspaces/opencode-todos`;
+the repository is `wink-/opencode-todos`, renamed from `opencode-tasks` with version 0.2.0, which
+also renamed the plugin id, the tool names, the store and the log tag).
 
 - Owner: Oracle
 - Target: opencode-plugin
@@ -13,7 +15,7 @@ project-specific instructions for **opencode-tasks**.
 - `eval/evaluate.sh` is the proof gate. Do not claim readiness without running
   it and recording the result under `eval/results/`.
 - Never store secrets in this repository or `deploy/`.
-- Promote only with `~/lab/bin/lab promote opencode-tasks <version>`; do not deploy
+- Promote only with `~/lab/bin/lab promote opencode-todos <version>`; do not deploy
   from Oracle.
 
 ## The plugin
@@ -52,13 +54,13 @@ project-specific instructions for **opencode-tasks**.
 - The composer pill (`ctx.AddComposerPill`) answers `null` unless the session has pending tasks:
   its count is the pending one, and its click opens the tab. Do not make it a menu, and do not keep
   it for an empty or a fully decided list.
-- Only `tasks_request` notifies, and only when it stores a new pending task. Keep the
+- Only `todos_request` notifies, and only when it stores a new pending task. Keep the
   notification's `id` naming the session and the tasks added (`model.notificationId`), so that a
   repeat is quiet and a later batch is not. A notification that fails is logged and swallowed: it
   must never fail a request.
 - Do not modify, delete, archive, or rename user sessions while testing.
 - The Windows install route copies the four `gui/` files into
-  `%APPDATA%\rune-opencode\plugins\opencode-tasks\`; `scripts/lab.sh` prints their SHA-256.
+  `%APPDATA%\rune-opencode\plugins\opencode-todos\`; `scripts/lab.sh` prints their SHA-256.
 
 ## Verification
 
@@ -66,6 +68,6 @@ project-specific instructions for **opencode-tasks**.
 npm test                                                            # the four suites, Node 24 or later
 node tests/typecheck-gui.mjs --dts <opencode.d.ts> --tsc <tsc>      # against the release's real declarations
 bash eval/evaluate.sh                                               # scripts/test.sh, and the type-check when OPENCODE_DTS is set
-~/lab/bin/lab eval opencode-tasks
+~/lab/bin/lab eval opencode-todos
 ~/lab/bin/lab validate docs
 ```

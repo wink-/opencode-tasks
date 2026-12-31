@@ -108,14 +108,14 @@ function slug(title) {
 }
 
 /**
- * The items of one tasks_request call, checked. Throws on anything it refuses, naming the item.
+ * The items of one todos_request call, checked. Throws on anything it refuses, naming the item.
  * An item without an id gets one from its title; applyRequest makes it unique.
  * @returns {RequestItem[]}
  */
 function readRequest(args) {
   const input = args === undefined || args === null ? {} : args
-  if (typeof input !== "object" || Array.isArray(input)) fail("tasks_request takes an object: { items: [...], replace?: boolean }")
-  for (const key of Object.keys(input)) if (key !== "items" && key !== "replace") fail(`tasks_request has no argument "${key}"`)
+  if (typeof input !== "object" || Array.isArray(input)) fail("todos_request takes an object: { items: [...], replace?: boolean }")
+  for (const key of Object.keys(input)) if (key !== "items" && key !== "replace") fail(`todos_request has no argument "${key}"`)
   if (input.replace !== undefined && typeof input.replace !== "boolean") fail("replace must be true or false")
   if (!Array.isArray(input.items)) fail("items must be an array of { id?, title, detail? }")
   if (input.items.length < 1) fail("items must hold at least one item")
@@ -149,7 +149,7 @@ function readRequest(args) {
 }
 
 /**
- * Applies one tasks_request call to a stored state and returns
+ * Applies one todos_request call to a stored state and returns
  * { state, added, updated, removed }: the ids added, the ids updated, and a count removed.
  * A new id is a new pending item. An id already stored
  * keeps its status, its sent flag and its creation time, and takes the call's title, and its
@@ -273,8 +273,8 @@ function decide(state, id, status, now) {
  */
 function clear(state, args, now, sessionId) {
   const input = args === undefined || args === null ? {} : args
-  if (typeof input !== "object" || Array.isArray(input)) fail("tasks_clear takes an object: { resolvedOnly?: boolean }")
-  for (const key of Object.keys(input)) if (key !== "resolvedOnly") fail(`tasks_clear has no argument "${key}"`)
+  if (typeof input !== "object" || Array.isArray(input)) fail("todos_clear takes an object: { resolvedOnly?: boolean }")
+  for (const key of Object.keys(input)) if (key !== "resolvedOnly") fail(`todos_clear has no argument "${key}"`)
   if (input.resolvedOnly !== undefined && typeof input.resolvedOnly !== "boolean") fail("resolvedOnly must be true or false")
   const current = normalizeState(state)
   const leaving = current.items.filter((item) => input.resolvedOnly !== true || item.status !== "pending")
@@ -294,7 +294,7 @@ function counts(state) {
   return out
 }
 
-/** What the agent reads back from tasks_status: the items without their timestamps. */
+/** What the agent reads back from todos_status: the items without their timestamps. */
 function summary(state) {
   return normalizeState(state).items.map((item) => {
     const out = { id: item.id, title: item.title, status: item.status, sent: item.sent }
@@ -377,7 +377,7 @@ function digest(text) {
 function notificationId(sessionId, added) {
   // The list as JSON: a comma inside an id cannot then read as two to-dos.
   const key = JSON.stringify([sessionId, added.slice().sort()])
-  return `opencode-tasks:${sessionId}:${digest(key)}`
+  return `opencode-todos:${sessionId}:${digest(key)}`
 }
 
 /**

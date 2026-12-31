@@ -263,7 +263,7 @@ assert.equal(model.normalizeState({ items: [], outbox: "nope" }).outbox, null)
   assert.deepEqual([ids(all.state), all.removed], [[], 2])
   assert.deepEqual(ids(model.clear(state, undefined).state), [])
   assert.throws(() => model.clear(state, { resolvedOnly: "yes" }), /resolvedOnly must be true or false/)
-  assert.throws(() => model.clear(state, { other: true }), /tasks_clear has no argument "other"/)
+  assert.throws(() => model.clear(state, { other: true }), /todos_clear has no argument "other"/)
   assert.throws(() => model.clear(state, []), /takes an object/)
 }
 
@@ -352,7 +352,7 @@ assert.equal(model.notificationBody(3), "3 todos for you in the Todos panel")
 // The key names the session and the tasks added, whatever their order; another session or other
 // tasks give another.
 const noteId = model.notificationId("ses_1", ["a", "b"])
-assert.match(noteId, /^opencode-tasks:ses_1:[0-9a-f]{16}$/)
+assert.match(noteId, /^opencode-todos:ses_1:[0-9a-f]{16}$/)
 assert.equal(model.notificationId("ses_1", ["b", "a"]), noteId, "the order of the tasks does not matter")
 assert.notEqual(model.notificationId("ses_2", ["a", "b"]), noteId)
 assert.notEqual(model.notificationId("ses_1", ["a", "b", "c"]), noteId)

@@ -80,7 +80,7 @@ Conflict read as sent; and that a click during a send sends nothing.
 
 ## A list change never drops a decision
 
-**Decision.** `tasks_clear` and a `tasks_request` with `replace: true` remove tasks, not the
+**Decision.** `todos_clear` and a `todos_request` with `replace: true` remove tasks, not the
 decisions on them. Before either takes a decided to-do whose decision has not reached the agent out
 of the list, every decision not yet sent is made the waiting batch, when none waits; the footer
 then offers it over whatever is left, the empty state included, and nothing is sent until the user
@@ -128,7 +128,7 @@ after a clear, the session the pill belongs to, and that a click opens the tab.
 
 ## Only a request asks for attention
 
-**Decision.** `tasks_request` raises a system notification when it stores at least one new pending
+**Decision.** `todos_request` raises a system notification when it stores at least one new pending
 to-do. A decision, a send, a clear, a refused call and a request that only updates stored to-dos
 never do. The notification's `id` names the session and the to-dos added.
 
@@ -146,28 +146,30 @@ would ping each time. Notifying on a decision: the user has just made it. A key 
 to-dos: a second batch would be silenced by the first.
 
 **Where it is written.** `notification` and `notificationId` in `gui/model.js`, and the end of the
-`tasks_request` call in `gui/init.js`. The harness checks the payload, the quiet cases, a repeat, a
+`todos_request` call in `gui/init.js`. The harness checks the payload, the quiet cases, a repeat, a
 later batch, a subagent's call, a session the app does not hold, and that over the whole run there
 is one notification for each request that added a pending to-do.
 
 ## A per-session store, in Desktop
 
-**Decision.** To-dos live in `Store.SessionValue("tasks")`, kept by Desktop for each session.
+**Decision.** To-dos live in `Store.SessionValue("todos")`, kept by Desktop for each session. The
+store was named `tasks` before 0.2.0; per-session state stored under the old name is intentionally
+not migrated, so a session that held to-dos then starts empty under the new name.
 
 **Why.** The list belongs to one session's work, and the GUI plugin has no server-side storage.
-The agent reads it back through `tasks_status`, which is what makes the store useful to it too.
+The agent reads it back through `todos_status`, which is what makes the store useful to it too.
 
 **Cost.** The to-dos of a session exist only in the Desktop profile that received them.
 
 ## A tool returns at once
 
-**Decision.** `tasks_request` stores the list, opens the panel and returns. It never waits for a
+**Decision.** `todos_request` stores the list, opens the panel and returns. It never waits for a
 decision.
 
 **Why.** A tool call fails after 30 seconds, and a person may take longer than that. Waiting
 would fail the call and lose the answer.
 
-**Where it is written.** The `call` of `tasks_request` in `gui/init.js`; the harness asserts that
+**Where it is written.** The `call` of `todos_request` in `gui/init.js`; the harness asserts that
 a request sends nothing and that the decisions arrive later, by click.
 
 ## Named Todos, with the `tasks_` names kept
@@ -203,3 +205,41 @@ panel's vocabulary. Renaming the store or the log tag: nothing the user reads ei
 `gui/plugin.toml`, and the `console.log("[tasks] ...")` tag. The harness asserts the new titles,
 the pill label, the `/todo` slash name and the `Todos decisions:` message, and that the tool
 names, the store and the log tag are unchanged.
+
+**Superseded in 0.2.0.** The "kept names" part of this decision no longer holds: the repository
+moved to `wink-/opencode-todos`, and 0.2.0 renames the id, the tool names, the store, the log tag
+and the internal ids to follow it — see [the identity follows the name](#the-identity-follows-the-name).
+The wording rename above stands; 0.2.0 changes no user-facing wording.
+
+## The identity follows the name
+
+**Decision.** Version 0.2.0 makes the plugin's whole identity follow its new name. The repository
+is `wink-/opencode-todos` (renamed from `wink-/opencode-tasks` on the host), so: the plugin id is
+`opencode-todos` (`gui/plugin.toml`, `package.json` `name`, the installers' folder and junction
+names, the deploy manifest); the tools are `todos_request`, `todos_status` and `todos_clear`;
+the store is `todos`; the log tag is `[todos]`; the panel's internal id, the composer pill's id
+and the `todos-*` ui keys follow; and the notification id prefix is `opencode-todos:`. The
+`/todo` slash form and the `toggle` command id stay as they are, and no user-facing wording
+changes.
+
+**Why.** A plugin's id is its address: the package manager installs and lists it by the
+repository it comes from, Desktop's plugin folder is named for it, and a manifest whose id does
+not match its package leaves two ids where there is one. Keeping the 0.1.8 `tasks_` names under a
+repository named `opencode-todos` would have split the identity permanently, and the old name
+keeps the collision with the other task panel's vocabulary that the 0.1.8 wording rename set out
+to end. The rename is mechanical and complete: every occurrence of the old name in code, tests,
+installers, manifest and docs follows the new one in the same change.
+
+**What was rejected.** Migrating per-session state stored under the old `tasks` store name: a
+GUI plugin cannot run a one-time migration safely across windows and versions, the data is one
+session's to-do list the agent can resubmit in one call, and a silent copy would keep the old
+name alive in stored data. So a session that held to-dos before 0.2.0 starts with an empty list
+under `todos`, and the docs say so. Keeping the old tool names as aliases: two names for one tool
+would list twice in the tools and double every profile that pins either.
+
+**Where it is written.** `gui/plugin.toml` (`id`, `version`, `[[stores]]`), `gui/init.js`
+(`PANEL`, `TOOL`, `Store.SessionValue`, the log tag), `gui/model.js` (`notificationId`),
+`gui/panel.js` (the ui keys), `package.json`, `scripts/install-windows.ps1`,
+`scripts/install-unix.sh`, `scripts/lab.sh`, `deploy/manifest.yaml`, the four suites, and the
+README's tool table and install snippets. The harness asserts the new tool names, the `todos`
+store, the panel and pill ids, the `opencode-todos:` notification id, and the version pair.

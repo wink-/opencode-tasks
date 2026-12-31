@@ -1,6 +1,6 @@
 ---
 type: System
-title: "opencode-tasks architecture"
+title: "opencode-todos architecture"
 description: "How the Todos panel is put together: one GUI plugin, its per-session store, three MCP tools, and one queued prompt that carries decisions back."
 tags: [architecture]
 status: draft
@@ -8,16 +8,16 @@ status: draft
 
 # Overview
 
-`opencode-tasks` is a GUI plugin for native OpenCode Desktop (plugin contract 1.22). It has no
+`opencode-todos` is a GUI plugin for native OpenCode Desktop (plugin contract 1.22). It has no
 server, TUI or web part. An agent submits a to-do list through a tool; the list appears in a
 **Todos** tab of the session's side region; the user accepts or rejects each to-do by click; the
-decisions go back to the agent as one queued prompt. (Named "Tasks" before 0.1.8; see
-[decisions](decisions.md).)
+decisions go back to the agent as one queued prompt. (Named "Tasks" before 0.1.8; the id, tool
+names, store and tag carried the `tasks` name until 0.2.0; see [decisions](decisions.md).)
 
 ```text
-agent ──tasks_request──▶ rune MCP server ──▶ gui/init.js ──▶ Store.SessionValue("tasks")
+agent ──todos_request──▶ rune MCP server ──▶ gui/init.js ──▶ Store.SessionValue("todos")
                                                    │                 (per session)
-                                                   ├──▶ Layout.OpenPanel("tasks")
+                                                   ├──▶ Layout.OpenPanel("todos")
                                                    ▼
 user ──Accept / Reject──▶ gui/panel.js ──▶ decide() ──▶ Server.RequestAsync POST /api/session/{id}/prompt
                                                    (delivery: queue, stable message id) ──▶ agent
@@ -36,17 +36,18 @@ user ──Accept / Reject──▶ gui/panel.js ──▶ decide() ──▶ Se
 
 # Interfaces and data flow
 
-- **Storage.** One value per session, `Store.SessionValue("tasks", { items: [], outbox: null })`,
+- **Storage.** One value per session, `Store.SessionValue("todos", { items: [], outbox: null })`,
   declared in the manifest. An item is plain JSON:
   `{ id, title, detail?, status, sent, createdAt, updatedAt, decidedAt? }`. The `outbox` is the
   batch of decisions on its way to the server and not yet acknowledged: its message, its id, and
   the decision each of its to-dos had when it was sent. The store is kept by Desktop; nothing is
   written to the server until a decision is sent. A batch outlives the list: cleared or not, the
   panel offers to send it until the server has it. Nor can a list change lose a decision: before
-  `tasks_clear` or a `replace: true` takes a decided task out, every decision not yet sent is made
+  `todos_clear` or a `replace: true` takes a decided task out, every decision not yet sent is made
   the waiting batch when none waits, and when one waits a to-do decided since it was made stays
-  listed (`release` in the model).
-- **Tools.** `tasks_request`, `tasks_status` and `tasks_clear` run on the client `rune` MCP
+  listed (`release` in the model). The store was named `tasks` before 0.2.0; per-session state
+  stored under the old name is intentionally not migrated.
+- **Tools.** `todos_request`, `todos_status` and `todos_clear` run on the client `rune` MCP
   server. Their session is `context.targetSessionId || context.sessionId`: a subagent's call lands
   in the session it works for. See [tools](tools.md).
 - **Decisions.** A click changes the store. When the last pending item is decided, the plugin
@@ -77,7 +78,7 @@ user ──Accept / Reject──▶ gui/panel.js ──▶ decide() ──▶ Se
 
 - Native Desktop only. OpenCode Web ignores external GUI packages, and a window attached to a
   remote server loads GUI plugins from its own machine, never from that server.
-- A tool call must answer in 30 seconds, so `tasks_request` returns as soon as the list is stored.
+- A tool call must answer in 30 seconds, so `todos_request` returns as soon as the list is stored.
   Nothing waits for a click.
 - The plugin writes to the server only through the prompt route, under the `server-write`
   capability, and only when the user decides.
@@ -86,7 +87,7 @@ user ──Accept / Reject──▶ gui/panel.js ──▶ decide() ──▶ Se
 
 - 2026-12-23: first live pass on a Windows OpenCode Desktop (plugin host contract 1.23) verified the
   picker row, the submitted list, Accept and Reject clicks, the queued decision messages and
-  `tasks_clear`. See `README.md` § Verification.
+  `todos_clear`. See `README.md` § Verification.
 - 2026-12-24: second live pass (v0.1.2) saw the composer pill above the composer and the tab title
   `Tasks (2)`.
 - Verified only in the mock host so far: the notification's live display, the `Tasks (N)` picker

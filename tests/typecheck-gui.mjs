@@ -69,7 +69,7 @@ if (Number(declared[1]) !== major || Number(declared[2]) < minor) {
 // A private project: the declarations, the GUI scripts, and nothing else that could satisfy a require.
 const base = process.env.OPENCODE_TMP || (existsSync("/tmp/opencode") ? "/tmp/opencode" : tmpdir())
 mkdirSync(base, { recursive: true })
-const dir = mkdtempSync(join(base, "opencode-tasks-typecheck-"))
+const dir = mkdtempSync(join(base, "opencode-todos-typecheck-"))
 let status = 1
 try {
   const copied = join(dir, "opencode.d.ts")

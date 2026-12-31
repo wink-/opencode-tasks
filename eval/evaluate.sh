@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Functional evaluation entry point for opencode-tasks.
+# Functional evaluation entry point for opencode-todos.
 # Exit 0 only when every objective check passes.
 #
 # With OPENCODE_DTS set to an OpenCode Desktop release's packages/desktop/plugins/opencode.d.ts

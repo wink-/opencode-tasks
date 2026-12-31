@@ -16,7 +16,7 @@ const plural = model.plural
 
 function itemView(view, env, sid, item) {
   const decided = item.status !== "pending"
-  const key = `tasks-${item.id}`
+  const key = `todos-${item.id}`
   // Closed, the to-do is one line of title and two of detail. A click on its text opens it wide, for
   // the whole title and detail, and a second click folds it; one to-do opened leaves the others closed.
   const open = env.isExpanded(sid, item.id)
@@ -107,18 +107,18 @@ function footer(view, env, sid, state) {
   const busy = env.sending(sid)
   const failed = env.failed(sid)
   const action = busy ? "Sending…" : failed ? `Retry sending ${plural(unsent, "decision")}` : `Send ${plural(unsent, "decision")}`
-  return ui.col({ key: "tasks-footer", w: "full", gap: 0 }, [
+  return ui.col({ key: "todos-footer", w: "full", gap: 0 }, [
     ui.divider(),
-    ui.row({ key: "tasks-footer-row", w: "full", gap: 8, px: 12, py: 8, align: "center" }, [
+    ui.row({ key: "todos-footer-row", w: "full", gap: 8, px: 12, py: 8, align: "center" }, [
       ui.text(busy ? "Sending to the agent…" : failed ? "The last attempt failed. Nothing was sent." : "Not sent yet.", {
-        key: "tasks-footer-note",
+        key: "todos-footer-note",
         size: 12,
         color: failed ? "text-weak" : "text-faint",
         truncate: true,
         grow: 1,
       }),
       ui.button({
-        key: "tasks-send",
+        key: "todos-send",
         text: action,
         variant: "primary",
         size: "small",
@@ -131,8 +131,8 @@ function footer(view, env, sid, state) {
 }
 
 function emptyState() {
-  return ui.col({ key: "tasks-empty", w: "full", h: "full", justify: "center", align: "center", pad: 16 }, [
-    ui.text(EMPTY, { key: "tasks-empty-text", size: 12, color: "text-weak", textAlign: "center" }),
+  return ui.col({ key: "todos-empty", w: "full", h: "full", justify: "center", align: "center", pad: 16 }, [
+    ui.text(EMPTY, { key: "todos-empty-text", size: 12, color: "text-weak", textAlign: "center" }),
   ])
 }
 
@@ -144,11 +144,11 @@ function body(view, env, sid) {
   const rows = []
   if (state.items.length === 0) rows.push(emptyState())
   state.items.forEach((item, index) => {
-    if (index > 0) rows.push(ui.divider({ key: `tasks-divider-${index}` }))
+    if (index > 0) rows.push(ui.divider({ key: `todos-divider-${index}` }))
     rows.push(itemView(view, env, sid, item))
   })
-  return ui.col({ key: "tasks-root", w: "full", h: "full", gap: 0 }, [
-    ui.col({ key: "tasks-list", w: "full", grow: 1, gap: 0, scrollY: true }, rows),
+  return ui.col({ key: "todos-root", w: "full", h: "full", gap: 0 }, [
+    ui.col({ key: "todos-list", w: "full", grow: 1, gap: 0, scrollY: true }, rows),
     footer(view, env, sid, state),
   ])
 }
@@ -156,7 +156,7 @@ function body(view, env, sid) {
 /** Draws the tab. Memoized on the plugin's signal and the store's version, so it redraws as either moves. */
 function render(view, props, env) {
   const sid = props.sessionId
-  return view.Memo(`tasks-${sid}`, `${env.refresh.Version()}:${env.tasks.Version()}`, () => body(view, env, sid))
+  return view.Memo(`todos-${sid}`, `${env.refresh.Version()}:${env.todos.Version()}`, () => body(view, env, sid))
 }
 
 module.exports = { render, EMPTY }

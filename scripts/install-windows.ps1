@@ -1,13 +1,13 @@
-# Installs or updates opencode-tasks for OpenCode Desktop on Windows.
+# Installs or updates opencode-todos for OpenCode Desktop on Windows.
 #
 # Downloads the four gui/ files from a tag (or main) of the public repository, keeps them under
-# %LOCALAPPDATA%\opencode-tasks\<ref>\gui\, and points a directory junction at that folder:
-#   %APPDATA%\rune-opencode\plugins\opencode-tasks -> %LOCALAPPDATA%\opencode-tasks\<ref>\gui
+# %LOCALAPPDATA%\opencode-todos\<ref>\gui\, and points a directory junction at that folder:
+#   %APPDATA%\rune-opencode\plugins\opencode-todos -> %LOCALAPPDATA%\opencode-todos\<ref>\gui
 # Desktop loads the plugin from the junction. Update by running the script with a new -Ref,
 # then restarting Desktop (or Reload in Settings > Extensions > Plugins).
 param(
   [string]$Ref = "v0.1.7",
-  [string]$Root = "$env:LOCALAPPDATA\opencode-tasks",
+  [string]$Root = "$env:LOCALAPPDATA\opencode-todos",
   [string]$PluginsDir = "$env:APPDATA\rune-opencode\plugins",
   [switch]$Force
 )
@@ -16,7 +16,7 @@ $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $files = "plugin.toml", "init.js", "model.js", "panel.js"
-$base = "https://raw.githubusercontent.com/wink-/opencode-tasks/$Ref/gui"
+$base = "https://raw.githubusercontent.com/wink-/opencode-todos/$Ref/gui"
 $safe = $Ref -replace '[^A-Za-z0-9._-]', '_'
 $dest = Join-Path $Root $safe
 $gui = Join-Path $dest "gui"
@@ -41,8 +41,8 @@ if ($Force -or !(Test-Path -LiteralPath (Join-Path $gui "plugin.toml"))) {
       }
     }
     $toml = Get-Content -LiteralPath (Join-Path $stageGui "plugin.toml") -Raw
-    if ($toml -notmatch 'id\s*=\s*"opencode-tasks"') {
-      throw "The downloaded plugin.toml is not opencode-tasks"
+    if ($toml -notmatch 'id\s*=\s*"opencode-todos"') {
+      throw "The downloaded plugin.toml is not opencode-todos"
     }
     if (Test-Path -LiteralPath $dest) {
       $old = "$dest.old-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
@@ -73,7 +73,7 @@ foreach ($file in $files) {
 }
 
 New-Item -ItemType Directory -Force -Path $PluginsDir | Out-Null
-$link = Join-Path $PluginsDir "opencode-tasks"
+$link = Join-Path $PluginsDir "opencode-todos"
 if (Test-Path -LiteralPath $link) {
   $item = Get-Item -LiteralPath $link -Force
   if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
@@ -90,7 +90,7 @@ New-Item -ItemType Junction -Path $link -Target $gui | Out-Null
 
 $versionLine = Select-String -Path (Join-Path $gui "plugin.toml") -Pattern '^version = "([^"]+)"' | Select-Object -First 1
 $version = if ($versionLine) { $versionLine.Matches[0].Groups[1].Value } else { $Ref }
-Write-Host "Installed opencode-tasks $version from $Ref"
+Write-Host "Installed opencode-todos $version from $Ref"
 Write-Host "  $link -> $gui"
 Get-ChildItem -LiteralPath $gui |
   Where-Object { $_.Name -in $files } |

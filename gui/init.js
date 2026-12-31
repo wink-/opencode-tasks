@@ -2,8 +2,8 @@
 //
 // One tab per session in the side region (`AddPanel`), offered once in the panel picker through
 // its `session.panel` menu item, with the count of pending items; a pill above the composer of a
-// session with pending to-dos; a command for the palette and `/todo`; and three tools on the client `rune` MCP server: `tasks_request`, `tasks_status`
-// and `tasks_clear`. Decisions go back to the agent as one queued prompt per batch, with a
+// session with pending to-dos; a command for the palette and `/todo`; and three tools on the client `rune` MCP server: `todos_request`, `todos_status`
+// and `todos_clear`. Decisions go back to the agent as one queued prompt per batch, with a
 // message id that is stable for the batch, so a retry never sends a second message.
 //
 // CommonJS, because OpenCode's Rune GUI plugin host loads gui/*.js as Psychoscript/CommonJS.
@@ -12,16 +12,16 @@ const plugin = require("@opencode/plugin")
 const model = require("./model")
 const panel = require("./panel")
 
-const PANEL = "tasks"
-// The 0.1.8 rename changed what the user sees (panel Todos, pill, `/todo`, `Todos decisions:`),
-// not what the agent calls: the tool names, the "tasks" store, the `[tasks]` log tag, the panel's
-// internal id and the `opencode-tasks` notification-id prefix keep their pre-rename names on
-// purpose, because agents' saved profiles and the public docs reference them, and stored data
-// names the store.
+const PANEL = "todos"
+// The 0.2.0 rename makes the whole identity follow the plugin's new name (the repository is
+// wink-/opencode-todos): the tool names, the "todos" store, the `[todos]` log tag, the panel's
+// internal id and the `opencode-todos` notification-id prefix. Per-session state stored under
+// the old `tasks` names (0.1.x) is intentionally not migrated: a session that stored to-dos
+// before 0.2.0 starts with an empty list under the new store.
 const TOOL = {
-  request: "tasks_request",
-  status: "tasks_status",
-  clear: "tasks_clear",
+  request: "todos_request",
+  status: "todos_status",
+  clear: "todos_clear",
 }
 
 const REQUEST_SCHEMA = {
@@ -66,7 +66,7 @@ module.exports = plugin.defineWindow((ctx) => {
   const Notifications = ctx.GetService("Notifications")
   const I18n = ctx.GetService("I18n")
 
-  const tasks = Store.SessionValue("tasks", model.defaultState())
+  const todos = Store.SessionValue("todos", model.defaultState())
   const refresh = ctx.CreateSignal()
   // The panel picker's Todos row is one menu item; its title is fixed at registration in the
   // host, so it is withdrawn and added again when the routed session's pending count changes.
@@ -98,14 +98,14 @@ module.exports = plugin.defineWindow((ctx) => {
     return typeof ms === "number" && Number.isFinite(ms) && ms > 0 ? I18n.Date(ms, "monthDayTime") : ""
   }
 
-  tasks.Changed.Connect(() => refresh.Fire())
+  todos.Changed.Connect(() => refresh.Fire())
 
   function state(sid) {
-    return model.normalizeState(tasks.Get(sid))
+    return model.normalizeState(todos.Get(sid))
   }
 
   function save(sid, next) {
-    tasks.Set(sid, next)
+    todos.Set(sid, next)
     refresh.Fire()
   }
 
@@ -215,7 +215,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
   const env = {
     refresh,
-    tasks,
+    todos,
     state,
     decide,
     send,
@@ -293,7 +293,7 @@ module.exports = plugin.defineWindow((ctx) => {
     })
   }
   syncMenu()
-  tasks.Changed.Connect(syncMenu)
+  todos.Changed.Connect(syncMenu)
   Sessions.RoutedChanged.Connect(syncMenu)
 
   ctx.AddCommand({
@@ -330,7 +330,7 @@ module.exports = plugin.defineWindow((ctx) => {
         try {
           Notifications.Notify(model.notification(sid, tally.pending, result.added, session ? session.serverId : undefined))
         } catch (error) {
-          console.warn("[tasks] could not notify", error instanceof Error ? error.message : String(error))
+          console.warn("[todos] could not notify", error instanceof Error ? error.message : String(error))
         }
       }
       return {
@@ -373,5 +373,5 @@ module.exports = plugin.defineWindow((ctx) => {
     },
   })
 
-  console.log("[tasks] loaded", ctx.id, ctx.contract)
+  console.log("[todos] loaded", ctx.id, ctx.contract)
 })
