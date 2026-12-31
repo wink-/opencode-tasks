@@ -213,7 +213,7 @@ entry.__setup(first.ctx)
 assert.equal(first.panels.length, 1)
 const panel = first.panels[0]
 assert.equal(panel.id, "tasks")
-assert.equal(panel.title, "Tasks")
+assert.equal(panel.title, "Todos")
 assert.equal(panel.icon, "circle-check")
 assert.equal(panel.order, 12)
 assert.equal(panel.launcher, false, "the picker row comes from the menu item; a launcher panel would be listed twice")
@@ -224,14 +224,15 @@ const menu = () => {
   assert.equal(first.menuItems.length, 1, "one picker row: a replaced item withdraws the last")
   return first.menuItems[0]
 }
-assert.deepEqual([menu().menu, menu().id, menu().title, menu().icon, menu().order], ["session.panel", "tasks", "Tasks", "circle-check", 12])
+assert.deepEqual([menu().menu, menu().id, menu().title, menu().icon, menu().order], ["session.panel", "tasks", "Todos", "circle-check", 12])
 for (const member of ["opened", "run"]) assert.equal(typeof menu()[member], "function", `the menu item ${member}()`)
 assert.equal(menu().detail, undefined, "the count is in the title, not a description")
 assert.equal(first.commands.length, 1)
 const command = first.commands[0]
 assert.equal(command.requiresSession, true)
 assert.equal(command.bind, undefined, "no default keybind: it would take a shortcut from the user")
-assert.deepEqual(command.slash, { name: "tasks" })
+assert.deepEqual(command.slash, { name: "todo" })
+assert.equal(command.slash.name, "todo", "the slash command is /todo (the command id stays toggle)")
 assert.deepEqual(first.tools.map((tool) => tool.name), ["tasks_request", "tasks_status", "tasks_clear"])
 // The composer pill: one, registered once. What it hands back is checked against the view's contract.
 assert.equal(first.pills.length, 1)
@@ -267,14 +268,39 @@ const flush = async () => { for (let i = 0; i < 6; i++) await new Promise((resol
 const settled = async () => { await flush(); await Promise.all(spawned.splice(0).map((p) => p.catch(() => {}))); await flush() }
 const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r }); return { promise, resolve } }
 
+// --- the 0.1.8 rename: the command is /todo, and the wording the user sees says Todos ---------------------
+{
+  assert.equal(command.slash.name, "todo", "the slash command is /todo")
+  assert.equal(command.title, "Todos: show or hide the to-do panel")
+  assert.equal(command.description, "Open this session's todos — the to-do list agents submitted for you — in the side panel, or close the tab when it shows")
+  assert.equal(panel.title, "Todos", "the side panel is named Todos")
+  // The pill and the picker row carry the new wording, with the count when one waits.
+  const props = { sessionId: "ses_3", directory: "/c" }
+  assert.equal(pillView(first, props), null, "no to-dos yet: no pill")
+  tool("tasks_request").call({ items: [{ id: "renamed", title: "Rename me" }] }, as("ses_3"))
+  assert.deepEqual(pillView(first, props), {
+    label: "1 todo for you",
+    icon: "circle-check",
+    tone: "warning",
+    title: "Open the Todos panel: 1 todo for you",
+  }, "the pill's wording is the new one")
+  routeTo(sessions[2])
+  assert.equal(menu().title, "Todos (1)", "the picker row says Todos with the count")
+  routeTo(sessions[0])
+  assert.equal(menu().title, "Todos", "and plain Todos with none pending here")
+  assert.equal(panel.tabTitle("ses_3"), "Todos (1)", "the tab title says Todos with the count")
+  tool("tasks_clear").call({}, as("ses_3"))
+  assert.equal(pillView(first, props), null, "cleared: no pill again")
+}
+
 // --- the empty state ------------------------------------------------------------------------------------
 {
   let tree = render(first, "ses_1")
-  assert.deepEqual(texts(tree), ["No tasks need acceptance."], "nothing but one quiet line")
+  assert.deepEqual(texts(tree), ["No todos need acceptance."], "nothing but one quiet line")
   assert.deepEqual(buttons(tree), [], "no button, no footer, no helper text")
   assert.equal(tree.children.filter(Boolean).length, 1, "the empty state alone")
-  assert.equal(panel.tabTitle("ses_1"), "Tasks")
-  assert.equal(menu().title, "Tasks", "no pending tasks: the picker row carries no count")
+  assert.equal(panel.tabTitle("ses_1"), "Todos")
+  assert.equal(menu().title, "Todos", "no pending tasks: the picker row carries no count")
   assert.equal(menu().opened("ses_1"), false)
   assert.equal(menu().when, undefined, "offered in every session")
 }
@@ -290,13 +316,13 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.deepEqual(opened.at(-1), ["OpenPanel", "tasks", { sessionId: "ses_1" }])
   assert.equal(requests.length, 0, "a request sends nothing")
   assert.deepEqual(state(first, "ses_1").items.map((i) => [i.id, i.status, i.sent]), [["fix-login", "pending", false], ["write-tests", "pending", false]])
-  assert.equal(panel.tabTitle("ses_1"), "Tasks (2)")
-  assert.equal(menu().title, "Tasks (2)", "the picker row carries the count in parentheses")
+  assert.equal(panel.tabTitle("ses_1"), "Todos (2)")
+  assert.equal(menu().title, "Todos (2)", "the picker row carries the count in parentheses")
   assert.equal(menu().opened("ses_1"), true)
   routeTo(sessions[1])
-  assert.equal(menu().title, "Tasks", "another routed session with nothing pending drops the count")
+  assert.equal(menu().title, "Todos", "another routed session with nothing pending drops the count")
   routeTo(sessions[0])
-  assert.equal(menu().title, "Tasks (2)", "and switching back restores it")
+  assert.equal(menu().title, "Todos (2)", "and switching back restores it")
 
   let tree = render(first, "ses_1")
   const added = (id) => `Added mock-date(${state(first, "ses_1").items.find((i) => i.id === id).createdAt},monthDayTime)`
@@ -317,8 +343,8 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.ok(texts(tree).includes("Accepted") && texts(tree).includes("Not sent yet"), "a decided item shows its decision and that it has not gone")
   assert.ok(texts(tree).includes("Not sent yet."), "the footer says plainly that the decision has not gone")
   assert.equal(button(tree, "tasks-fix-login-accept"), undefined, "a decided item asks no more")
-  assert.equal(panel.tabTitle("ses_1"), "Tasks (1)", "the count is of pending items")
-  assert.equal(menu().title, "Tasks (1)")
+  assert.equal(panel.tabTitle("ses_1"), "Todos (1)", "the count is of pending items")
+  assert.equal(menu().title, "Todos (1)")
 
   // The button sends the one decision, queued, to the session's server.
   button(tree, "tasks-send").props.onPress()
@@ -328,7 +354,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.equal(method, "POST")
   assert.equal(path, "/api/session/ses_1/prompt")
   // The body is exactly what the prompt route takes: a message id, the text, and the delivery.
-  assert.deepEqual(body, { id: body.id, text: "Tasks decisions: Accepted: fix-login Fix the login.", delivery: "queue" })
+  assert.deepEqual(body, { id: body.id, text: "Todos decisions: Accepted: fix-login Fix the login.", delivery: "queue" })
   assert.deepEqual(Object.keys(body).sort(), ["delivery", "id", "text"])
   assert.match(body.id, /^msg_[0-9a-f]{12}[0-9A-Za-z]{14}$/, "the server's own message id shape")
   assert.deepEqual(options, { server: "local" })
@@ -345,10 +371,10 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   await settled()
   assert.equal(requests.length, 2)
   const body = requests[1][2]
-  assert.equal(body.text, "Tasks decisions: Rejected: write-tests Write tests.")
+  assert.equal(body.text, "Todos decisions: Rejected: write-tests Write tests.")
   assert.notEqual(body.id, requests[0][2].id, "another batch, another message")
-  assert.equal(panel.tabTitle("ses_1"), "Tasks")
-  assert.equal(menu().title, "Tasks", "no pending items left: the count leaves the title")
+  assert.equal(panel.tabTitle("ses_1"), "Todos")
+  assert.equal(menu().title, "Todos", "no pending items left: the count leaves the title")
   assert.deepEqual(state(first, "ses_1").items.map((i) => i.sent), [true, true], "decided items stay listed, marked sent, until the agent clears them")
 }
 
@@ -359,7 +385,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   button(render(first, "ses_1"), "tasks-deploy-accept").props.onPress()
   await settled()
   assert.equal(requests.length, 3)
-  assert.deepEqual(toasts.at(-1).slice(0, 2), ["error", "Tasks: could not send decisions"])
+  assert.deepEqual(toasts.at(-1).slice(0, 2), ["error", "Todos: could not send decisions"])
   assert.match(toasts.at(-1)[2], /503/)
   assert.deepEqual(state(first, "ses_1").items.map((i) => [i.id, i.sent]), [["fix-login", true], ["write-tests", true], ["deploy", false]])
   let tree = render(first, "ses_1")
@@ -420,8 +446,8 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   gate.resolve({ ok: true, status: 200, json: {} })
   await settled()
   assert.equal(requests.length, before + 2, "then the next batch goes out by itself: nothing is pending")
-  assert.match(requests[before][2].text, /^Tasks decisions: Accepted: one One; two Two\.$/)
-  assert.match(requests[before + 1][2].text, /^Tasks decisions: Rejected: three Three\.$/)
+  assert.match(requests[before][2].text, /^Todos decisions: Accepted: one One; two Two\.$/)
+  assert.match(requests[before + 1][2].text, /^Todos decisions: Rejected: three Three\.$/)
   assert.deepEqual(state(first, "ses_1").items.filter((i) => ["one", "two", "three"].includes(i.id)).map((i) => i.sent), [true, true, true])
   assert.equal(button(render(first, "ses_1"), "tasks-send"), undefined)
 }
@@ -435,7 +461,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   button(render(first, "ses_1"), "tasks-x-accept").props.onPress()
   await settled()
   assert.equal(requests.length, before, "nothing is sent for a session that is not open")
-  assert.deepEqual(toasts.at(-1).slice(0, 3), ["error", "Tasks: could not send decisions", "The session is no longer open."])
+  assert.deepEqual(toasts.at(-1).slice(0, 3), ["error", "Todos: could not send decisions", "The session is no longer open."])
   tree = render(first, "ses_1")
   assert.deepEqual(buttons(tree), ["Retry sending 1 decision"], "a send that could not even start is a failed one: the footer offers the retry")
   assert.ok(texts(tree).includes("The last attempt failed. Nothing was sent."), "and says so, as for any failure")
@@ -449,7 +475,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   const out = tool("tasks_request").call({ items: [{ id: "remote-task", title: "On the remote server" }] }, as("ses_sub", "ses_2"))
   assert.equal(out.sessionId, "ses_2")
   assert.deepEqual(opened.at(-1), ["OpenPanel", "tasks", { sessionId: "ses_2" }])
-  assert.equal(panel.tabTitle("ses_2"), "Tasks (1)")
+  assert.equal(panel.tabTitle("ses_2"), "Todos (1)")
   button(render(first, "ses_2"), "tasks-remote-task-accept").props.onPress()
   await settled()
   assert.deepEqual(requests.at(-1).slice(0, 2), ["POST", "/api/session/ses_2/prompt"])
@@ -469,7 +495,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   await settled()
   assert.equal(requests.length, before + 1)
   const sent = requests.at(-1)[2]
-  assert.equal(sent.text, "Tasks decisions: Accepted: la Lost A.")
+  assert.equal(sent.text, "Todos decisions: Accepted: la Lost A.")
   // The batch is written down before anything leaves, with its id and its message.
   assert.deepEqual([state(first, "ses_1").outbox.id, state(first, "ses_1").outbox.text], [sent.id, sent.text])
   // An identical request before the retry, a moment later, touches the tasks, not the batch, and
@@ -490,7 +516,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   button(render(first, "ses_1"), "tasks-send").props.onPress()
   await settled()
   assert.deepEqual([requests.at(-2)[2].id, requests.at(-2)[2].text], [sent.id, sent.text], "the retry is the same message, so the server can answer it with a Conflict")
-  assert.match(requests.at(-1)[2].text, /^Tasks decisions: Rejected: lb Later B\.$/)
+  assert.match(requests.at(-1)[2].text, /^Todos decisions: Rejected: lb Later B\.$/)
   assert.notEqual(requests.at(-1)[2].id, sent.id, "the later decision is its own message")
   assert.deepEqual(state(first, "ses_1").items.filter((i) => ["la", "lb"].includes(i.id)).map((i) => [i.id, i.sent]), [["la", true], ["lb", true]])
   assert.equal(state(first, "ses_1").outbox, null)
@@ -500,10 +526,10 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.deepEqual(
     requests.slice(before).map((r) => [r[2].id === sent.id ? "first id" : "another id", r[2].text]),
     [
-      ["first id", "Tasks decisions: Accepted: la Lost A."],
-      ["first id", "Tasks decisions: Accepted: la Lost A."],
-      ["first id", "Tasks decisions: Accepted: la Lost A."],
-      ["another id", "Tasks decisions: Rejected: lb Later B."],
+      ["first id", "Todos decisions: Accepted: la Lost A."],
+      ["first id", "Todos decisions: Accepted: la Lost A."],
+      ["first id", "Todos decisions: Accepted: la Lost A."],
+      ["another id", "Todos decisions: Rejected: lb Later B."],
     ],
   )
 }
@@ -518,7 +544,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   await flush()
   assert.equal(requests.length, before + 1)
   const oldId = requests.at(-1)[2].id
-  assert.match(requests.at(-1)[2].text, /^Tasks decisions: Accepted: same Old same\.$/)
+  assert.match(requests.at(-1)[2].text, /^Todos decisions: Accepted: same Old same\.$/)
   tool("tasks_clear").call({}, as("ses_1"))
   tool("tasks_request").call({ items: [{ id: "same", title: "New same" }] }, as("ses_1"))
   button(render(first, "ses_1"), "tasks-same-reject").props.onPress()
@@ -529,7 +555,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   respond = () => ({ ok: true, status: 200, json: {} })
   // The answer to the old acceptance does not mark the new task's rejection sent: that goes out next.
   assert.equal(requests.length, before + 2)
-  assert.match(requests.at(-1)[2].text, /^Tasks decisions: Rejected: same New same\.$/)
+  assert.match(requests.at(-1)[2].text, /^Todos decisions: Rejected: same New same\.$/)
   assert.notEqual(requests.at(-1)[2].id, oldId)
   assert.deepEqual(state(first, "ses_1").items.map((i) => [i.id, i.status, i.sent]), [["same", "rejected", true]])
 }
@@ -569,7 +595,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   tool("tasks_clear").call({ resolvedOnly: true }, as("ses_1"))
   assert.deepEqual(state(first, "ses_1").items, [], "every task of the session was decided, so every one is cleared")
   let tree = render(first, "ses_1")
-  assert.deepEqual(texts(tree).slice(0, 1), ["No tasks need acceptance."], "the list is empty and says so")
+  assert.deepEqual(texts(tree).slice(0, 1), ["No todos need acceptance."], "the list is empty and says so")
   assert.deepEqual(buttons(tree), ["Retry sending 1 decision"], "and the batch that did not get through can still be sent from here")
   assert.ok(texts(tree).includes("The last attempt failed. Nothing was sent."), "with its footer, over the empty state")
   respond = () => ({ ok: true, status: 200, json: {} })
@@ -578,7 +604,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.deepEqual([requests.at(-1)[2].id, requests.at(-1)[2].text], [lost.id, lost.text], "the same message, under the same id")
   assert.equal(state(first, "ses_1").outbox, null)
   tree = render(first, "ses_1")
-  assert.deepEqual(texts(tree), ["No tasks need acceptance."])
+  assert.deepEqual(texts(tree), ["No todos need acceptance."])
   assert.deepEqual(buttons(tree), [], "nothing left to send: no footer over the empty state")
   assert.equal(tree.children.filter(Boolean).length, 1)
 }
@@ -592,11 +618,11 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   const cleared = tool("tasks_clear").call({ resolvedOnly: true }, as("ses_2"))
   assert.deepEqual([cleared.removed, cleared.counts.total], [1, 1])
   assert.deepEqual(state(first, "ses_2").items.map((i) => i.id), ["later"], "resolvedOnly keeps the pending one")
-  assert.equal(panel.tabTitle("ses_2"), "Tasks (1)")
+  assert.equal(panel.tabTitle("ses_2"), "Todos (1)")
   const all = tool("tasks_clear").call({}, as("ses_2"))
   assert.deepEqual([all.removed, all.counts], [1, { total: 0, pending: 0, accepted: 0, rejected: 0, unsent: 0 }])
   assert.equal(render(first, "ses_2").children.filter(Boolean).length, 1, "the empty state alone")
-  assert.deepEqual(texts(render(first, "ses_2")), ["No tasks need acceptance."])
+  assert.deepEqual(texts(render(first, "ses_2")), ["No todos need acceptance."])
 }
 
 // --- what the tools refuse, with nothing stored and no panel opened ---------------------------------------
@@ -642,15 +668,15 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.equal(pillView(first, props), null, "no pending tasks: no pill")
   tool("tasks_request").call({ items: [{ id: "p1", title: "One" }] }, as("ses_3"))
   assert.deepEqual(pillView(first, props), {
-    label: "1 task pending",
+    label: "1 todo for you",
     icon: "circle-check",
     tone: "warning",
-    title: "Open the Tasks panel: 1 task pending",
+    title: "Open the Todos panel: 1 todo for you",
   })
   tool("tasks_request").call({ items: [{ id: "p2", title: "Two" }, { id: "p3", title: "Three" }] }, as("ses_3"))
-  assert.equal(pillView(first, props).label, "3 tasks pending")
+  assert.equal(pillView(first, props).label, "3 todos for you")
   button(render(first, "ses_3"), "tasks-p1-accept").props.onPress()
-  assert.equal(pillView(first, props).label, "2 tasks pending", "a decision lowers the count at once")
+  assert.equal(pillView(first, props).label, "2 todos for you", "a decision lowers the count at once")
   button(render(first, "ses_3"), "tasks-p2-reject").props.onPress()
   button(render(first, "ses_3"), "tasks-p3-accept").props.onPress()
   await settled()
@@ -660,16 +686,16 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.equal(pillView(first, props), null)
   tool("tasks_request").call({ items: [{ id: "p4", title: "Four" }, { id: "p5", title: "Five" }] }, as("ses_3"))
   tool("tasks_request").call({ items: [{ id: "p1", title: "One once more" }] }, as("ses_3"))
-  assert.equal(pillView(first, props).label, "2 tasks pending", "an update changes nothing")
+  assert.equal(pillView(first, props).label, "2 todos for you", "an update changes nothing")
   tool("tasks_clear").call({ resolvedOnly: true }, as("ses_3"))
-  assert.equal(pillView(first, props).label, "2 tasks pending", "clearing the decided tasks leaves the pending ones")
+  assert.equal(pillView(first, props).label, "2 todos for you", "clearing the decided tasks leaves the pending ones")
   tool("tasks_clear").call({}, as("ses_3"))
   assert.equal(pillView(first, props), null, "cleared: no pill")
   // Another session's tasks are not this session's pill.
   assert.equal(pillView(first, props), null, "nothing pending here")
   tool("tasks_request").call({ items: [{ id: "other", title: "Elsewhere" }] }, as("ses_2"))
   assert.equal(pillView(first, props), null, "a pill is per session")
-  assert.equal(pillView(first, { sessionId: "ses_2", directory: "/b" }).label, "1 task pending")
+  assert.equal(pillView(first, { sessionId: "ses_2", directory: "/b" }).label, "1 todo for you")
   assert.equal(pillView(first, { sessionId: "", directory: "/c" }), null, "no session: no pill")
   assert.equal(pillView(first, { sessionId: "ses_unknown", directory: "/c" }), null)
   assert.equal(pillView(first, undefined), null)
@@ -694,8 +720,8 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.match(firstNote.id, /^opencode-tasks:ses_3:[0-9a-f]{16}$/)
   assert.deepEqual(firstNote, {
     id: firstNote.id,
-    title: "Tasks need your acceptance",
-    body: "2 tasks pending in the Tasks panel",
+    title: "Todos",
+    body: "2 todos for you in the Todos panel",
     sessionId: "ses_3",
     server: "local",
   })
@@ -705,7 +731,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   // A request that adds a task notifies once more, under another key.
   tool("tasks_request").call({ items: [{ id: "n3", title: "Three" }] }, as("ses_3"))
   assert.equal(notifications.length, before + 2)
-  assert.equal(notifications.at(-1).body, "3 tasks pending in the Tasks panel")
+  assert.equal(notifications.at(-1).body, "3 todos for you in the Todos panel")
   assert.notEqual(notifications.at(-1).id, firstNote.id)
   // Asking for the first two again, replacing the third: nothing new, so quiet.
   tool("tasks_request").call({ items: [{ id: "n1", title: "One" }, { id: "n2", title: "Two" }], replace: true }, as("ses_3"))
@@ -715,7 +741,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   button(render(first, "ses_3"), "tasks-n1-accept").props.onPress()
   button(render(first, "ses_3"), "tasks-n2-reject").props.onPress()
   await settled()
-  assert.equal(requests.at(-1)[2].text, "Tasks decisions: Accepted: n1 One. Rejected: n2 Two.", "the decisions were sent")
+  assert.equal(requests.at(-1)[2].text, "Todos decisions: Accepted: n1 One. Rejected: n2 Two.", "the decisions were sent")
   tool("tasks_clear").call({}, as("ses_3"))
   assert.equal(notifications.length, before + 2, "decisions, their send and clears are quiet")
   // A subagent's request notifies for the session it works for, on that session's server.
@@ -724,8 +750,8 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.equal(notifications.length, before + 3)
   assert.deepEqual(notifications.at(-1), {
     id: notifications.at(-1).id,
-    title: "Tasks need your acceptance",
-    body: "2 tasks pending in the Tasks panel",
+    title: "Todos",
+    body: "2 todos for you in the Todos panel",
     sessionId: "ses_2",
     server: "streetcats",
   })
@@ -744,12 +770,12 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
 {
   const second = createContext()
   entry.__setup(second.ctx)
-  assert.equal(second.panels[0].tabTitle("ses_1"), "Tasks", "nothing pending in that session by now")
+  assert.equal(second.panels[0].tabTitle("ses_1"), "Todos", "nothing pending in that session by now")
   assert.deepEqual(texts(render(second, "ses_1")), texts(render(first, "ses_1")), "the new window draws what the first one does")
   const request = second.tools.find((t) => t.name === "tasks_request").call({ items: [{ id: "again", title: "Again" }] }, as("ses_1"))
   assert.equal(request.added.length, 1)
   // Its pill reads the same store: what was asked in the first window shows in the second.
-  assert.equal(pillView(second, { sessionId: "ses_1", directory: "/a" }).label, "1 task pending")
+  assert.equal(pillView(second, { sessionId: "ses_1", directory: "/a" }).label, "1 todo for you")
 }
 
 // --- a click on a task's text opens it wide, and only that task ------------------------------------------
@@ -799,7 +825,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   assert.equal(text(tree, "tasks-wide-title").props.wrap, true, "open: the title wraps")
   assert.equal(text(tree, "tasks-wide-detail").props.wrap, true, "open: the detail wraps")
   assert.equal(text(tree, "tasks-wide-toggle").content, "Show less ▾", "open: the affordance says less")
-  assert.equal(node(tree, "col", "tasks-wide-text").props.label, "Fold this task back", "open: the label follows")
+  assert.equal(node(tree, "col", "tasks-wide-text").props.label, "Fold this to-do back", "open: the label follows")
   assert.equal(text(tree, "tasks-narrow-title").props.truncate, true, "one task opened leaves the others closed")
   assert.equal(text(tree, "tasks-brief-detail").props.maxLines, 2)
   assert.equal(text(tree, "tasks-narrow-toggle").content, "Show more ▸")
@@ -878,16 +904,16 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   const cleared = tool("tasks_clear").call({ resolvedOnly: true }, as("ses_3"))
   assert.deepEqual([cleared.removed, cleared.counts], [1, { total: 1, pending: 1, accepted: 0, rejected: 0, unsent: 0 }], "the counts are of the listed tasks")
   assert.deepEqual(state(first, "ses_3").items.map((i) => i.id), ["db"], "the task is gone from the list")
-  assert.match(state(first, "ses_3").outbox.text, /^Tasks decisions: Accepted: da Dropped A\.$/, "and its decision is the waiting batch")
-  assert.equal(pillView(first, props).label, "1 task pending", "the pill counts the pending task, as before")
-  assert.equal(first.panels[0].tabTitle("ses_3"), "Tasks (1)")
+  assert.match(state(first, "ses_3").outbox.text, /^Todos decisions: Accepted: da Dropped A\.$/, "and its decision is the waiting batch")
+  assert.equal(pillView(first, props).label, "1 todo for you", "the pill counts the pending task, as before")
+  assert.equal(first.panels[0].tabTitle("ses_3"), "Todos (1)")
   let tree = render(first, "ses_3")
   assert.deepEqual(buttons(tree), ["Accept", "Reject", "Send 1 decision"], "the footer offers the decision that would have been lost")
   assert.ok(texts(tree).includes("Not sent yet."), "under a plain Send: nothing failed")
   assert.equal(requests.length, seen, "the clear itself sends nothing")
   button(tree, "tasks-send").props.onPress()
   await settled()
-  assert.match(requests.at(-1)[2].text, /^Tasks decisions: Accepted: da Dropped A\.$/)
+  assert.match(requests.at(-1)[2].text, /^Todos decisions: Accepted: da Dropped A\.$/)
   assert.deepEqual(requests.at(-1).slice(0, 2), ["POST", "/api/session/ses_3/prompt"])
   assert.equal(requests.length, seen + 1, "the decision reaches the agent once")
   assert.equal(state(first, "ses_3").outbox, null)
@@ -902,15 +928,15 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   const all = tool("tasks_clear").call({}, as("ses_3"))
   assert.deepEqual([all.removed, all.counts.total, state(first, "ses_3").items], [2, 0, []])
   assert.equal(pillView(first, props), null, "nothing is pending: no pill")
-  assert.equal(first.panels[0].tabTitle("ses_3"), "Tasks")
+  assert.equal(first.panels[0].tabTitle("ses_3"), "Todos")
   tree = render(first, "ses_3")
-  assert.deepEqual(texts(tree).slice(0, 1), ["No tasks need acceptance."], "the list is empty and says so")
+  assert.deepEqual(texts(tree).slice(0, 1), ["No todos need acceptance."], "the list is empty and says so")
   assert.deepEqual(buttons(tree), ["Send 1 decision"], "and the decision that has not gone can still be sent from here")
   button(tree, "tasks-send").props.onPress()
   await settled()
-  assert.match(requests.at(-1)[2].text, /^Tasks decisions: Rejected: dc Dropped C\.$/)
+  assert.match(requests.at(-1)[2].text, /^Todos decisions: Rejected: dc Dropped C\.$/)
   assert.deepEqual([state(first, "ses_3").items, state(first, "ses_3").outbox], [[], null])
-  assert.deepEqual(texts(render(first, "ses_3")), ["No tasks need acceptance."], "nothing left to send: no footer over the empty state")
+  assert.deepEqual(texts(render(first, "ses_3")), ["No todos need acceptance."], "nothing left to send: no footer over the empty state")
 
   // A replace that drops a decided task keeps its decision the same way; the named task stays.
   seen = requests.length
@@ -919,13 +945,13 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   const replaced = tool("tasks_request").call({ items: [{ id: "rb", title: "R B, revised" }], replace: true }, as("ses_3"))
   assert.deepEqual([replaced.removed, replaced.updated, replaced.added], [1, ["rb"], []])
   assert.deepEqual(state(first, "ses_3").items.map((i) => [i.id, i.title]), [["rb", "R B, revised"]])
-  assert.match(state(first, "ses_3").outbox.text, /^Tasks decisions: Accepted: ra R A\.$/)
+  assert.match(state(first, "ses_3").outbox.text, /^Todos decisions: Accepted: ra R A\.$/)
   assert.equal(requests.length, seen, "a request sends nothing, a replace included")
   tree = render(first, "ses_3")
   assert.deepEqual(buttons(tree), ["Accept", "Reject", "Send 1 decision"])
   button(tree, "tasks-send").props.onPress()
   await settled()
-  assert.match(requests.at(-1)[2].text, /^Tasks decisions: Accepted: ra R A\.$/)
+  assert.match(requests.at(-1)[2].text, /^Todos decisions: Accepted: ra R A\.$/)
   assert.equal(state(first, "ses_3").outbox, null)
 
   // With a batch that did not get through waiting, a task decided since cannot join it: a clear
@@ -935,7 +961,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   button(render(first, "ses_3"), "tasks-rb-reject").props.onPress()
   await settled()
   const lost = requests.at(-1)[2]
-  assert.match(lost.text, /^Tasks decisions: Rejected: rb R B, revised\.$/)
+  assert.match(lost.text, /^Todos decisions: Rejected: rb R B, revised\.$/)
   assert.equal(state(first, "ses_3").outbox.id, lost.id)
   tool("tasks_request").call({ items: [{ id: "ha", title: "Held A" }] }, as("ses_3"))
   button(render(first, "ses_3"), "tasks-ha-accept").props.onPress()
@@ -953,7 +979,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   respond = () => ({ ok: true, status: 200, json: {} })
   button(tree, "tasks-send").props.onPress()
   await settled()
-  assert.deepEqual(requests.slice(seen + 2).map((r) => r[2].text), [lost.text, "Tasks decisions: Accepted: ha Held A."], "the retry, then the held decision in its own message")
+  assert.deepEqual(requests.slice(seen + 2).map((r) => r[2].text), [lost.text, "Todos decisions: Accepted: ha Held A."], "the retry, then the held decision in its own message")
   assert.notEqual(requests.at(-1)[2].id, lost.id)
   assert.deepEqual([state(first, "ses_3").items.map((i) => [i.id, i.sent]), state(first, "ses_3").outbox], [[["ha", true]], null])
   assert.equal(button(render(first, "ses_3"), "tasks-send"), undefined, "both batches through: no footer")
@@ -961,7 +987,7 @@ const deferred = () => { let resolve; const promise = new Promise((r) => { resol
   seen = requests.length
   const done = tool("tasks_clear").call({}, as("ses_3"))
   assert.deepEqual([done.removed, done.counts.total, state(first, "ses_3").outbox], [1, 0, null])
-  assert.deepEqual(texts(render(first, "ses_3")), ["No tasks need acceptance."])
+  assert.deepEqual(texts(render(first, "ses_3")), ["No todos need acceptance."])
   assert.equal(requests.length, seen, "the clear sent nothing")
 }
 

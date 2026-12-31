@@ -1,8 +1,8 @@
-// Tasks: a task list an agent submits for explicit acceptance in the session's side panel.
+// Todos: a to-do list agents submit for explicit click acceptance in the session's side panel.
 //
 // One tab per session in the side region (`AddPanel`), offered once in the panel picker through
 // its `session.panel` menu item, with the count of pending items; a pill above the composer of a
-// session with pending tasks; a command for the palette and `/tasks`; and three tools on the client `rune` MCP server: `tasks_request`, `tasks_status`
+// session with pending to-dos; a command for the palette and `/todo`; and three tools on the client `rune` MCP server: `tasks_request`, `tasks_status`
 // and `tasks_clear`. Decisions go back to the agent as one queued prompt per batch, with a
 // message id that is stable for the batch, so a retry never sends a second message.
 //
@@ -13,6 +13,11 @@ const model = require("./model")
 const panel = require("./panel")
 
 const PANEL = "tasks"
+// The 0.1.8 rename changed what the user sees (panel Todos, pill, `/todo`, `Todos decisions:`),
+// not what the agent calls: the tool names, the "tasks" store, the `[tasks]` log tag, the panel's
+// internal id and the `opencode-tasks` notification-id prefix keep their pre-rename names on
+// purpose, because agents' saved profiles and the public docs reference them, and stored data
+// names the store.
 const TOOL = {
   request: "tasks_request",
   status: "tasks_status",
@@ -26,7 +31,7 @@ const REQUEST_SCHEMA = {
       type: "array",
       minItems: 1,
       maxItems: 20,
-      description: "The tasks to show, in order. A stored id keeps its decision and takes the new title and detail; a new id is a new pending task. At most 50 tasks are stored at once.",
+      description: "The to-dos to show, in order. A stored id keeps its decision and takes the new title and detail; a new id is a new pending to-do. At most 50 to-dos are stored at once.",
       items: {
         type: "object",
         required: ["title"],
@@ -34,17 +39,17 @@ const REQUEST_SCHEMA = {
           id: {
             type: "string",
             maxLength: 64,
-            description: "A slug that names the task across calls: a letter or digit, then lowercase letters, digits, \"_\" or \"-\". Omit it to get one from the title.",
+            description: "A slug that names the to-do across calls: a letter or digit, then lowercase letters, digits, \"_\" or \"-\". Omit it to get one from the title.",
           },
-          title: { type: "string", minLength: 1, maxLength: 200, description: "The task in one line." },
-          detail: { type: "string", maxLength: 1000, description: "Optional detail shown under the title. Leave it out to keep what a stored task already has." },
+          title: { type: "string", minLength: 1, maxLength: 200, description: "The to-do in one line." },
+          detail: { type: "string", maxLength: 1000, description: "Optional detail shown under the title. Leave it out to keep what a stored to-do already has." },
         },
         additionalProperties: false,
       },
     },
     replace: {
       type: "boolean",
-      description: "true removes every stored task this call does not name. A decision on one of them that has not reached the agent yet waits in the panel's footer to be sent. Default false.",
+      description: "true removes every stored to-do this call does not name. A decision on one of them that has not reached the agent yet waits in the panel's footer to be sent. Default false.",
     },
   },
   required: ["items"],
@@ -63,7 +68,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
   const tasks = Store.SessionValue("tasks", model.defaultState())
   const refresh = ctx.CreateSignal()
-  // The panel picker's Tasks row is one menu item; its title is fixed at registration in the
+  // The panel picker's Todos row is one menu item; its title is fixed at registration in the
   // host, so it is withdrawn and added again when the routed session's pending count changes.
   /** @type {string | null} */
   let menuTitle = null
@@ -73,7 +78,7 @@ module.exports = plugin.defineWindow((ctx) => {
   const inFlight = new Map()
   // Per session, when its last attempt failed: the footer then offers a retry.
   const failed = new Map()
-  // Per session and task, for as long as this window holds the plugin: the tasks the user opened
+  // Per session and to-do, for as long as this window holds the plugin: the to-dos the user opened
   // wide by a click on their text. A view of the moment, kept out of the store: nothing to carry
   // to another window, and nothing for the agent to read.
   const expanded = new Set()
@@ -87,7 +92,7 @@ module.exports = plugin.defineWindow((ctx) => {
     refresh.Fire()
   }
 
-  // A task's time as the host writes dates, for a stored time that is one; a task stored without a
+  // A to-do's time as the host writes dates, for a stored time that is one; a to-do stored without a
   // time (an older one, at 0) shows none, never 1970.
   function formatTime(ms) {
     return typeof ms === "number" && Number.isFinite(ms) && ms > 0 ? I18n.Date(ms, "monthDayTime") : ""
@@ -153,7 +158,7 @@ module.exports = plugin.defineWindow((ctx) => {
       // Nothing left the window, and nothing will until the session is back: that is a failed
       // attempt, and the footer says so, with the retry.
       failed.set(sid, true)
-      Toast.Error("Tasks: could not send decisions", "The session is no longer open.")
+      Toast.Error("Todos: could not send decisions", "The session is no longer open.")
       refresh.Fire()
       return false
     }
@@ -178,13 +183,13 @@ module.exports = plugin.defineWindow((ctx) => {
         const ok = !!response && (response.ok || response.status === 409)
         if (ok) {
           failed.set(sid, false)
-          // Only a task that still holds the decision the batch carried is marked sent.
+          // Only a to-do that still holds the decision the batch carried is marked sent.
           save(sid, model.acknowledge(state(sid), batch, System.Now()).state)
           return
         }
         if (!problem && response) problem = response.error ? `${response.error} (HTTP ${response.status})` : `the server answered ${response.status}`
         failed.set(sid, true)
-        Toast.Error("Tasks: could not send decisions", problem || "The decisions stay here; try again.")
+        Toast.Error("Todos: could not send decisions", problem || "The decisions stay here; try again.")
         refresh.Fire()
       } finally {
         inFlight.delete(sid)
@@ -221,7 +226,7 @@ module.exports = plugin.defineWindow((ctx) => {
     formatTime,
   }
 
-  // Above the composer of a session with pending tasks: a pill that says how many, and opens the
+  // Above the composer of a session with pending to-dos: a pill that says how many, and opens the
   // panel when clicked. With none it is nothing: `show` answers null, and the composer keeps its
   // own height. It reads the store, so it changes with every request, decision and clear, in
   // every window; the plugin's signal is read too, so a send's outcome redraws it as well.
@@ -235,7 +240,7 @@ module.exports = plugin.defineWindow((ctx) => {
       const count = pending(sid)
       if (count === 0) return null
       const label = model.pillLabel(count)
-      return { label, icon: "circle-check", tone: "warning", title: `Open the Tasks panel: ${label}` }
+      return { label, icon: "circle-check", tone: "warning", title: `Open the Todos panel: ${label}` }
     },
     run(props) {
       const sid = props ? props.sessionId : ""
@@ -245,7 +250,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
   ctx.AddPanel({
     id: PANEL,
-    title: "Tasks",
+    title: "Todos",
     description: "Items waiting for your acceptance",
     icon: "circle-check",
     order: 12,
@@ -254,21 +259,21 @@ module.exports = plugin.defineWindow((ctx) => {
     launcher: false,
     tabTitle(sid) {
       const n = pending(sid)
-      return n > 0 ? `Tasks (${n})` : "Tasks"
+      return n > 0 ? `Todos (${n})` : "Todos"
     },
     render(view, props) {
       return panel.render(view, props, env)
     },
   })
 
-  // The panel picker's Tasks row, beside Review, Browser, Terminal, Open file and Media: `Tasks`
-  // with the pending count in its label, `Tasks (N)`, once there are any; a tick while the tab
+  // The panel picker's Todos row, beside Review, Browser, Terminal, Open file and Media: `Todos`
+  // with the pending count in its label, `Todos (N)`, once there are any; a tick while the tab
   // is open. The host takes the title as a fixed string, so the one row is replaced when the
   // routed session's count changes (a store change or a switch of routed session).
   function syncMenu() {
     const sid = routedId()
     const n = sid ? pending(sid) : 0
-    const title = n > 0 ? `Tasks (${n})` : "Tasks"
+    const title = n > 0 ? `Todos (${n})` : "Todos"
     if (title === menuTitle) return
     if (menuHandle) menuHandle.Withdraw()
     menuTitle = title
@@ -293,13 +298,13 @@ module.exports = plugin.defineWindow((ctx) => {
 
   ctx.AddCommand({
     id: "toggle",
-    title: "Tasks: show or hide the tasks panel",
-    description: "Open the tasks of this session in the side panel, or close the tab when it shows",
-    keywords: "tasks todo accept reject decisions panel",
+    title: "Todos: show or hide the to-do panel",
+    description: "Open this session's todos — the to-do list agents submitted for you — in the side panel, or close the tab when it shows",
+    keywords: "tasks todo todos accept reject decisions panel",
     group: "View",
     section: "session",
     requiresSession: true,
-    slash: { name: "tasks" },
+    slash: { name: "todo" },
     run() {
       const sid = routedId()
       if (sid) Layout.TogglePanel(PANEL, { sessionId: sid })
@@ -309,7 +314,7 @@ module.exports = plugin.defineWindow((ctx) => {
   ctx.AddMcpTool({
     name: TOOL.request,
     description:
-      "Show a task list in the session's Tasks panel for the user to accept or reject by click, and return at once: up to 20 tasks per call, at most 50 stored. A stored id keeps its decision and takes the new title and detail; a new id is a new pending task; replace: true drops every task the call does not name. The panel opens for the session. Decisions come back later as one queued user message; nothing waits here.",
+      "Show a to-do list in the session's Todos panel for the user to accept or reject by click, and return at once: up to 20 to-dos per call, at most 50 stored. A stored id keeps its decision and takes the new title and detail; a new id is a new pending to-do; replace: true drops every to-do the call does not name. The panel opens for the session. Decisions come back later as one queued user message; nothing waits here.",
     inputSchema: REQUEST_SCHEMA,
     call(args, context) {
       // A subagent's call belongs to the session it is working for, the one open in the window.
@@ -318,7 +323,7 @@ module.exports = plugin.defineWindow((ctx) => {
       save(sid, result.state)
       open(sid)
       const tally = model.counts(result.state)
-      // Only what is new asks for attention: a request that only updates stored tasks, or adds
+      // Only what is new asks for attention: a request that only updates stored to-dos, or adds
       // nothing pending, is quiet. A notification that fails is no reason to fail the request.
       if (result.added.length > 0 && tally.pending > 0) {
         const session = sessionById(sid)
@@ -342,7 +347,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
   ctx.AddMcpTool({
     name: TOOL.status,
-    description: "Read the session's tasks: each with its id, title, detail, decision and whether that decision has reached the agent, and the counts. Changes nothing.",
+    description: "Read the session's todos: each with its id, title, detail, decision and whether that decision has reached the agent, and the counts. Changes nothing.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     call(args, context) {
       const sid = context.targetSessionId || context.sessionId
@@ -354,10 +359,10 @@ module.exports = plugin.defineWindow((ctx) => {
   ctx.AddMcpTool({
     name: TOOL.clear,
     description:
-      "Empty the session's Tasks panel. With resolvedOnly: true, only the tasks already accepted or rejected go and the pending ones stay. Returns how many were removed. A decision that has not reached the agent yet is never dropped: it waits in the panel's footer to be sent, and a task decided while an earlier batch is still waiting stays listed until its turn.",
+      "Empty the session's Todos panel. With resolvedOnly: true, only the to-dos already accepted or rejected go and the pending ones stay. Returns how many were removed. A decision that has not reached the agent yet is never dropped: it waits in the panel's footer to be sent, and a to-do decided while an earlier batch is still waiting stays listed until its turn.",
     inputSchema: {
       type: "object",
-      properties: { resolvedOnly: { type: "boolean", description: "Remove only the tasks already decided. Default false: remove all." } },
+      properties: { resolvedOnly: { type: "boolean", description: "Remove only the to-dos already decided. Default false: remove all." } },
       additionalProperties: false,
     },
     call(args, context) {

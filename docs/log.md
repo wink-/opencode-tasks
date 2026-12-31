@@ -1,5 +1,24 @@
 # Documentation Update Log
 
+## 2026-12-31
+* **Renamed to Todos**: version 0.1.8 renames everything the user sees — the panel, its picker row
+  and its tab (`Todos`, `Todos (N)`), the composer pill (`1 todo for you`, `N todos for you`), the
+  notification (title "Todos", body `N todo(s) for you in the Todos panel`), the palette command
+  ("Todos: show or hide the to-do panel", its description naming the to-do list agents submitted
+  for you) with the slash form `/todo`, the toast on a failed send, the empty state ("No todos
+  need acceptance."), the expand/fold labels and tooltips, and the queued message the agent
+  receives (`Todos decisions: ...`). The Desktop showed two panels named Tasks — this plugin and
+  a third-party task graph — so this one takes the name that says the list is the user's to-dos.
+* **The `tasks_` names are kept on purpose**: the tools stay `tasks_request`, `tasks_status` and
+  `tasks_clear`, the store stays `tasks`, the log tag stays `[tasks]`, as do the panel's internal
+  id and the `opencode-tasks` notification-id prefix: agents' saved profiles and the docs
+  reference them, and stored data names the store. A comment in `gui/init.js` says so. The tool
+  descriptions now say "to-do list ... for the user".
+* **Tests and docs follow**: the suites assert the new strings, and a new block asserts the slash
+  command is `todo` and that the pill and picker row carry the new wording; README, architecture,
+  tools and decisions (a new decision records the rename and the kept names) are updated; the
+  historical live-pass records keep the 0.1.0–0.1.7 wording they saw. A live Desktop pass on the
+  renamed panel is pending.
 ## 2026-12-30
 * **A decision survives a clear**: version 0.1.7 stops `tasks_clear` and `replace: true` from dropping a decision that has not reached the agent. With no batch waiting, every unsent decision becomes the waiting batch and the footer offers it over what is left of the list, the empty state included; with one waiting, a task decided since it was made stays listed until its decision can follow. The documented flow, clearing what `tasks_status` reports as sent, is unchanged. Found in the state audit; covered by `tests/test-model.mjs` and `tests/test-gui.mjs`. [decisions.md](decisions.md), [tools.md](tools.md)
 * **A send that could not start is a failure**: when the session is no longer held, the footer now says the last attempt failed and offers **Retry sending N decisions**, as it does for any other failure; before, it offered a plain Send under a toast that went away.

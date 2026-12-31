@@ -1,4 +1,4 @@
-// Pure data model for the Tasks panel: the items of one session, what a tool call may add to
+// Pure data model for the Todos panel: the items of one session, what a tool call may add to
 // them, and the one message that carries decisions back to the agent. CommonJS, because
 // OpenCode's Rune GUI plugin host loads gui/*.js as Psychoscript/CommonJS modules. It uses only
 // syntax the built-in plugins use: no BigInt and no Math.imul, for the VM may lack them.
@@ -16,7 +16,7 @@ const CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
  */
 
 /**
- * A batch of decisions on their way to the server: the message, and the decision each task had
+ * A batch of decisions on their way to the server: the message, and the decision each to-do had
  * when it was sent.
  * @typedef {{ id: string, text: string, createdAt: number, items: { id: string, status: "accepted" | "rejected", decidedAt: number, createdAt: number }[] }} Outbox
  */
@@ -55,15 +55,15 @@ function normalizeItem(raw) {
     createdAt: Number.isFinite(raw.createdAt) ? raw.createdAt : 0,
     updatedAt: Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0,
   }
-  // When it was decided. Only a decision sets it, so a call that updates the task leaves it.
+  // When it was decided. Only a decision sets it, so a call that updates the to-do leaves it.
   if (Number.isFinite(raw.decidedAt) && raw.decidedAt > 0) item.decidedAt = raw.decidedAt
   if (typeof raw.detail === "string" && raw.detail !== "") item.detail = raw.detail
   return item
 }
 
 // The batch of decisions that has left for the server and is not yet acknowledged: its message,
-// and for each task the decision that was sent. Kept until the server answers, so a retry sends
-// the same message under the same id, whatever has happened to the tasks since.
+// and for each to-do the decision that was sent. Kept until the server answers, so a retry sends
+// the same message under the same id, whatever has happened to the to-dos since.
 function normalizeOutbox(raw) {
   if (!raw || typeof raw !== "object" || typeof raw.id !== "string" || !/^msg_/.test(raw.id)) return null
   if (typeof raw.text !== "string" || !Array.isArray(raw.items)) return null
@@ -140,7 +140,7 @@ function readRequest(args) {
     }
     /** @type {RequestItem} */
     const item = { id: "", title: oneLine(raw.title), given: id !== null }
-    // A detail is stored as given, trimmed; one that is blank clears what a stored task has.
+    // A detail is stored as given, trimmed; one that is blank clears what a stored to-do has.
     if (typeof raw.detail === "string") item.detail = oneLine(raw.detail) === "" ? "" : raw.detail.trim()
     if (id !== null) item.id = id
     else item.id = slug(raw.title)
@@ -311,7 +311,7 @@ function unsentDecisions(state) {
 /**
  * The batch to send: every decision that has not reached the agent, with the message that
  * carries it and the id that message will have. The id is made once, here, and travels with the
- * batch, so nothing that happens to the tasks afterwards can change it.
+ * batch, so nothing that happens to the to-dos afterwards can change it.
  */
 function buildBatch(sessionId, state, now) {
   const decided = unsentDecisions(state)
@@ -326,8 +326,8 @@ function withOutbox(state, outbox) {
 }
 
 /**
- * What the server's acknowledgement changes: a task is marked sent only if it still holds exactly
- * the decision the batch carried (the same task, decided the same way at the same time). A task
+ * What the server's acknowledgement changes: a to-do is marked sent only if it still holds exactly
+ * the decision the batch carried (the same to-do, decided the same way at the same time). A to-do
  * decided again, or cleared and made anew under the same id, keeps its newer decision unsent.
  * The batch is then gone: what is left goes in the next one.
  * @returns {{ state: any, sent: string[] }}
@@ -343,19 +343,21 @@ function acknowledge(state, outbox, now) {
   return { state: { items, outbox: null }, sent }
 }
 
-/** "1 task" or "3 tasks". */
+/**
+ * "1 todo" or "3 todos"; "1 decision" or "3 decisions".
+ */
 function plural(count, word) {
   return `${count} ${word}${count === 1 ? "" : "s"}`
 }
 
-/** What the composer pill says for a count of pending tasks. */
+/** What the composer pill says for a count of pending to-dos: the user's list, from agents. */
 function pillLabel(pending) {
-  return `${plural(pending, "task")} pending`
+  return `${plural(pending, "todo")} for you`
 }
 
 /** What the notification says under its title. */
 function notificationBody(pending) {
-  return `${plural(pending, "task")} pending in the Tasks panel`
+  return `${plural(pending, "todo")} for you in the Todos panel`
 }
 
 function hex8(value) {
@@ -368,12 +370,12 @@ function digest(text) {
 }
 
 /**
- * The notification's deduplication key: the session, and the tasks the request added. The host
- * drops a repeat of an id, so asking for the same tasks again is quiet, and a request that adds
- * other tasks is not. The session and the added tasks are hashed, so the key stays short.
+ * The notification's deduplication key: the session, and the to-dos the request added. The host
+ * drops a repeat of an id, so asking for the same to-dos again is quiet, and a request that adds
+ * other to-dos is not. The session and the added to-dos are hashed, so the key stays short.
  */
 function notificationId(sessionId, added) {
-  // The list as JSON: a comma inside an id cannot then read as two tasks.
+  // The list as JSON: a comma inside an id cannot then read as two to-dos.
   const key = JSON.stringify([sessionId, added.slice().sort()])
   return `opencode-tasks:${sessionId}:${digest(key)}`
 }
@@ -385,7 +387,7 @@ function notificationId(sessionId, added) {
  */
 function notification(sessionId, pending, added, server) {
   /** @type {any} */
-  const spec = { id: notificationId(sessionId, added), title: "Tasks need your acceptance", body: notificationBody(pending), sessionId }
+  const spec = { id: notificationId(sessionId, added), title: "Todos", body: notificationBody(pending), sessionId }
   if (typeof server === "string" && server !== "") spec.server = server
   return spec
 }
@@ -400,7 +402,7 @@ function decisionsMessage(items) {
   const line = (item) => `${item.id} ${oneLine(item.title)}`
   const accepted = items.filter((item) => item.status === "accepted")
   const rejected = items.filter((item) => item.status === "rejected")
-  let text = "Tasks decisions:"
+  let text = "Todos decisions:"
   if (accepted.length > 0) text += ` Accepted: ${accepted.map(line).join("; ")}.`
   if (rejected.length > 0) text += ` Rejected: ${rejected.map(line).join("; ")}.`
   return text

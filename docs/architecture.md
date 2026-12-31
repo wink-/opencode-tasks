@@ -1,7 +1,7 @@
 ---
 type: System
 title: "opencode-tasks architecture"
-description: "How the Tasks panel is put together: one GUI plugin, its per-session store, three MCP tools, and one queued prompt that carries decisions back."
+description: "How the Todos panel is put together: one GUI plugin, its per-session store, three MCP tools, and one queued prompt that carries decisions back."
 tags: [architecture]
 status: draft
 ---
@@ -9,9 +9,10 @@ status: draft
 # Overview
 
 `opencode-tasks` is a GUI plugin for native OpenCode Desktop (plugin contract 1.22). It has no
-server, TUI or web part. An agent submits a task list through a tool; the list appears in a
-**Tasks** tab of the session's side region; the user accepts or rejects each task by click; the
-decisions go back to the agent as one queued prompt.
+server, TUI or web part. An agent submits a to-do list through a tool; the list appears in a
+**Todos** tab of the session's side region; the user accepts or rejects each to-do by click; the
+decisions go back to the agent as one queued prompt. (Named "Tasks" before 0.1.8; see
+[decisions](decisions.md).)
 
 ```text
 agent ──tasks_request──▶ rune MCP server ──▶ gui/init.js ──▶ Store.SessionValue("tasks")
@@ -39,11 +40,11 @@ user ──Accept / Reject──▶ gui/panel.js ──▶ decide() ──▶ Se
   declared in the manifest. An item is plain JSON:
   `{ id, title, detail?, status, sent, createdAt, updatedAt, decidedAt? }`. The `outbox` is the
   batch of decisions on its way to the server and not yet acknowledged: its message, its id, and
-  the decision each of its tasks had when it was sent. The store is kept by Desktop; nothing is
+  the decision each of its to-dos had when it was sent. The store is kept by Desktop; nothing is
   written to the server until a decision is sent. A batch outlives the list: cleared or not, the
   panel offers to send it until the server has it. Nor can a list change lose a decision: before
   `tasks_clear` or a `replace: true` takes a decided task out, every decision not yet sent is made
-  the waiting batch when none waits, and when one waits a task decided since it was made stays
+  the waiting batch when none waits, and when one waits a to-do decided since it was made stays
   listed (`release` in the model).
 - **Tools.** `tasks_request`, `tasks_status` and `tasks_clear` run on the client `rune` MCP
   server. Their session is `context.targetSessionId || context.sessionId`: a subagent's call lands
@@ -53,23 +54,23 @@ user ──Accept / Reject──▶ gui/panel.js ──▶ decide() ──▶ Se
   id, and posts one prompt to the session: `{ id, text, delivery: "queue" }`. The batch stays in
   the store until the server acknowledges it: a retry resends that same message under that same
   id, and the server answers a repeat with a Conflict instead of a second message. Decisions made
-  meanwhile wait for the next batch. The acknowledgement marks `sent` only a task that still holds
+  meanwhile wait for the next batch. The acknowledgement marks `sent` only a to-do that still holds
   the decision the batch carried. See [decisions](decisions.md).
 - **Refreshing.** Every store change and every send outcome fires the plugin's signal; the tab's
   render is memoized on that signal's version and the store's, as is the tab title.
-  Which tasks are opened wide is kept in the entry, per session and task, for the life of the
+  Which to-dos are opened wide is kept in the entry, per session and to-do, for the life of the
   window, and fires the same signal; it is not in the store, so nothing of it reaches another
   window or the agent. The text column alone takes the press, as a focusable button with a label
-  and a tooltip; Accept and Reject are its siblings. Each task shows the time it was added,
-  `Added <time>`, through the host's `I18n` service (`I18n.Date(ms, "monthDayTime")`); a task
+  and a tooltip; Accept and Reject are its siblings. Each to-do shows the time it was added,
+  `Added <time>`, through the host's `I18n` service (`I18n.Date(ms, "monthDayTime")`); a to-do
   stored without a time shows none. The picker row's contribution is replaced when the routed
-  session's pending count changes, so its title reads `Tasks (N)`, or `Tasks` at zero.
+  session's pending count changes, so its title reads `Todos (N)`, or `Todos` at zero.
 - **Attention.** A composer pill (`AddComposerPill`) answers `null` unless the session has pending
-  tasks; then it shows `N tasks pending`, and a click opens the tab. It reads the store, so it
+  to-dos; then it shows `N todos for you`, and a click opens the tab. It reads the store, so it
   changes with every request, decision and clear, in any window. A request that stores a new
-  pending task raises one notification (`Notifications.Notify`): title, the count of pending tasks,
+  pending to-do raises one notification (`Notifications.Notify`): title, the count of pending to-dos,
   the session and its server so that a click opens the session, and an `id` naming the session and
-  the tasks added, which lets the host drop a repeat. Nothing else notifies. See
+  the to-dos added, which lets the host drop a repeat. Nothing else notifies. See
   [decisions](decisions.md).
 
 # Boundaries
@@ -89,9 +90,10 @@ user ──Accept / Reject──▶ gui/panel.js ──▶ decide() ──▶ Se
 - 2026-12-24: second live pass (v0.1.2) saw the composer pill above the composer and the tab title
   `Tasks (2)`.
 - Verified only in the mock host so far: the notification's live display, the `Tasks (N)` picker
-  label of 0.1.3, the empty state, restart persistence, the early Send decisions footer, the
-  send-failure retry, and the footer that offers an unsent decision after a clear or a replace
-  (0.1.7).
+  label of 0.1.3 (now `Todos (N)`), the empty state, restart persistence, the early Send decisions
+  footer, the send-failure retry, and the footer that offers an unsent decision after a clear or a
+  replace (0.1.7). The 0.1.8 rename to Todos — titles, pill, notification, `/todo`, the
+  `Todos decisions:` message — is exercised by the mock host and awaits its own live pass.
 
 # Open questions
 

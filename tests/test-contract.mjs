@@ -291,10 +291,10 @@ throws(/the Sessions service has no "Remove"/, () => contract.service("Sessions"
 throws(/the Layout service has no "Teleport"/, () => contract.service("Layout", {}, "gui/init.js").Teleport)
 assert.equal(typeof contract.service("Server", { RequestAsync() {}, EncodeUri() {} }, "gui/init.js").EncodeUri, "function")
 // The specs this plugin registers.
-const panel = { id: "tasks", title: "Tasks", icon: "circle-check", order: 12, launcher: false, tabTitle() {}, render() {} }
+const panel = { id: "tasks", title: "Todos", icon: "circle-check", order: 12, launcher: false, tabTitle() {}, render() {} }
 assert.equal(contract.spec("panel", panel, "gui/init.js"), panel)
 throws(/PanelSpec has no "when"/, () => contract.spec("panel", { ...panel, when() {} }, "gui/init.js"))
-const item = { menu: "session.panel", id: "tasks", title: "Tasks", icon: "circle-check", order: 12, opened() {}, detail() {}, run() {} }
+const item = { menu: "session.panel", id: "tasks", title: "Todos", icon: "circle-check", order: 12, opened() {}, detail() {}, run() {} }
 assert.equal(contract.spec("menuItemSessionPanel", item, "gui/init.js"), item)
 throws(/menuItemSessionPanel\.menu must be one of "session\.panel", not "session\.row"/, () => contract.spec("menuItemSessionPanel", { ...item, menu: "session.row" }, "gui/init.js"))
 throws(/SessionPanelMenuItemSpec has no "label"/, () => contract.spec("menuItemSessionPanel", { ...item, label: "x" }, "gui/init.js"))
@@ -306,20 +306,20 @@ assert.equal(contract.spec("openPanel", { sessionId: "ses_1" }, "gui/init.js").s
 throws(/OpenPanelOptions has no "server"/, () => contract.spec("openPanel", { sessionId: "ses_1", server: "local" }, "gui/init.js"))
 assert.equal(contract.spec("serverRequest", { server: "local", timeout: 20 }, "gui/init.js").server, "local")
 throws(/serverRequest\.timeout must be a number, not "20"/, () => contract.spec("serverRequest", { timeout: "20" }, "gui/init.js"))
-const command = { id: "toggle", title: "Tasks", requiresSession: true, slash: { name: "tasks" }, run() {} }
+const command = { id: "toggle", title: "Todos", requiresSession: true, slash: { name: "todo" }, run() {} }
 assert.equal(contract.spec("command", command, "gui/init.js"), command)
-assert.equal(contract.spec("slash", command.slash, "gui/init.js").name, "tasks")
-throws(/CommandSlash has no "key"/, () => contract.spec("slash", { name: "tasks", key: "t" }, "gui/init.js"))
+assert.equal(contract.spec("slash", command.slash, "gui/init.js").name, "todo")
+throws(/CommandSlash has no "key"/, () => contract.spec("slash", { name: "todo", key: "t" }, "gui/init.js"))
 throws(/the allowlist does not cover the "nope" spec/, () => contract.spec("nope", {}, "gui/init.js"))
 // The composer pill, its view, and the notification.
 const pillSpec = { id: "tasks", order: 12, show() {}, run() {} }
 assert.equal(contract.spec("composerPill", pillSpec, "gui/init.js"), pillSpec)
 throws(/ComposerPillSpec has no "when"/, () => contract.spec("composerPill", { ...pillSpec, when() {} }, "gui/init.js"))
-const view = { label: "1 task pending", icon: "circle-check", tone: "warning", title: "Open the Tasks panel: 1 task pending" }
+const view = { label: "1 todo for you", icon: "circle-check", tone: "warning", title: "Open the Todos panel: 1 todo for you" }
 assert.equal(contract.spec("composerPillView", view, "gui/init.js"), view)
 throws(/composerPillView\.tone must be one of "success", "warning", "danger", "accent", not "info"/, () => contract.spec("composerPillView", { label: "x", tone: "info" }, "gui/init.js"))
 throws(/ComposerPillView has no "text"/, () => contract.spec("composerPillView", { text: "x" }, "gui/init.js"))
-const note = { id: "opencode-tasks:ses_1:0123456789abcdef", title: "Tasks need your acceptance", body: "1 task pending in the Tasks panel", sessionId: "ses_1", server: "local" }
+const note = { id: "opencode-tasks:ses_1:0123456789abcdef", title: "Todos", body: "1 todo for you in the Todos panel", sessionId: "ses_1", server: "local" }
 assert.equal(contract.spec("notification", note, "gui/init.js"), note)
 throws(/notification\.variant must be one of "default", "error", not "info"/, () => contract.spec("notification", { title: "x", variant: "info" }, "gui/init.js"))
 throws(/NotificationSpec has no "message"/, () => contract.spec("notification", { title: "x", message: "y" }, "gui/init.js"))

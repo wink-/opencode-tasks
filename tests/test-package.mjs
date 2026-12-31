@@ -34,7 +34,7 @@ assert.deepEqual(problems, [], `plugin.toml does not satisfy ${SCHEMA}:\n  ${pro
 
 // The manifest names this plugin, as the assignment fixed it.
 assert.equal(manifest.id, "opencode-tasks")
-assert.equal(manifest.name, "Tasks")
+assert.equal(manifest.name, "Todos")
 assert.match(manifest.version, /^\d+\.\d+\.\d+$/, "plugin.toml: version is semver")
 assert.match(manifest.contract, /^\d+\.\d+$/, "plugin.toml: contract is MAJOR.MINOR")
 // The allowlist is taken from a host at least as new as the contract the manifest asks for.

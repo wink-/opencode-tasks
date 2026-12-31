@@ -1,4 +1,4 @@
-// The Tasks tab of a session's side region: its items in the order the agent gave them, and a
+// The Todos tab of a session's side region: its items in the order the agent gave them, and a
 // footer only while decisions wait to be sent. With no items, one quiet line. CommonJS, because
 // OpenCode's Rune GUI plugin host loads gui/*.js as Psychoscript/CommonJS modules.
 "use strict"
@@ -6,7 +6,7 @@
 const ui = require("@opencode/ui")
 const model = require("./model")
 
-const EMPTY = "No tasks need acceptance."
+const EMPTY = "No todos need acceptance."
 const MORE = "Show more ▸"
 const LESS = "Show less ▾"
 // A detail is at most 1000 characters by the tool's schema; an older stored one is cut to that, with a mark.
@@ -17,8 +17,8 @@ const plural = model.plural
 function itemView(view, env, sid, item) {
   const decided = item.status !== "pending"
   const key = `tasks-${item.id}`
-  // Closed, the task is one line of title and two of detail. A click on its text opens it wide, for
-  // the whole title and detail, and a second click folds it; one task opened leaves the others closed.
+  // Closed, the to-do is one line of title and two of detail. A click on its text opens it wide, for
+  // the whole title and detail, and a second click folds it; one to-do opened leaves the others closed.
   const open = env.isExpanded(sid, item.id)
   // Open, the title and the detail ask to wrap, and the text column may shrink to nothing: without
   // that a long line ran past the panel's edge and pushed the buttons out of view.
@@ -38,8 +38,8 @@ function itemView(view, env, sid, item) {
     else detail.maxLines = 2
     lines.push(ui.text(open ? wholeDetail(item.detail) : item.detail, detail))
   }
-  // One line under the text: the affordance at the left, and the time the task was added at the right,
-  // when the task stores one. It takes no press of its own: the click stays on the text column.
+  // One line under the text: the affordance at the left, and the time the to-do was added at the right,
+  // when the to-do stores one. It takes no press of its own: the click stays on the text column.
   const meta = [ui.text(open ? LESS : MORE, { key: `${key}-toggle`, size: 11, color: "text-faint" })]
   const when = env.formatTime(item.createdAt)
   if (when !== "") meta.push(ui.text(`Added ${when}`, { key: `${key}-time`, size: 11, color: "text-faint" }))
@@ -77,7 +77,7 @@ function itemView(view, env, sid, item) {
       ]
   return ui.row({ key, w: "full", gap: 10, px: 12, py: 8, align: "start" }, [
     // The text alone takes the click. The buttons are its siblings, not its children, so Accept and
-    // Reject decide without opening or folding the task.
+    // Reject decide without opening or folding the to-do.
     ui.col(
       {
         key: `${key}-text`,
@@ -89,8 +89,8 @@ function itemView(view, env, sid, item) {
         focusable: true,
         role: "button",
         cursor: "pointer",
-        label: open ? "Fold this task back" : "Show the whole of this task",
-        help: open ? "Fold the task back to one line of title and two of detail" : "Show the whole title and detail of this task",
+        label: open ? "Fold this to-do back" : "Show the whole of this to-do",
+        help: open ? "Fold the to-do back to one line of title and two of detail" : "Show the whole title and detail of this to-do",
       },
       lines,
     ),
@@ -123,7 +123,7 @@ function footer(view, env, sid, state) {
         variant: "primary",
         size: "small",
         disabled: busy,
-        help: "Sends the accepted and rejected tasks to the agent as one queued message",
+        help: "Sends the accepted and rejected to-dos to the agent as one queued message",
         onPress: view.Handler(() => env.send(sid)),
       }),
     ]),

@@ -1,23 +1,23 @@
 # opencode-tasks
 
-A **Tasks** panel for OpenCode Desktop. An agent submits a task list; the list appears in the
-session's side panel; the user accepts or rejects each task by click; the decisions go back to the
-agent as one message.
+A **Todos** panel for OpenCode Desktop: a to-do list agents submit for explicit click acceptance
+in the session side panel. An agent submits the list; it appears in the session's side panel; the
+user accepts or rejects each to-do by click; the decisions go back to the agent as one message.
 
 It is a GUI plugin only (plugin contract 1.22, verified against the OpenCode Desktop 2.6.7
 declarations). It has no server, TUI or web part.
 
 ## How it works
 
-1. The agent calls `tasks_request` with up to 20 tasks. The panel opens for the session and the
+1. The agent calls `tasks_request` with up to 20 to-dos. The panel opens for the session and the
    call returns at once: nothing waits for a click.
-2. The user clicks **Accept** or **Reject** on each task. Nothing is accepted by default and there
+2. The user clicks **Accept** or **Reject** on each to-do. Nothing is accepted by default and there
    is no "accept all".
-3. When the last pending task is decided, the plugin sends one message to the session, queued
-   behind the work in progress, naming every task by id and title:
+3. When the last pending to-do is decided, the plugin sends one message to the session, queued
+   behind the work in progress, naming every to-do by id and title:
 
    ```text
-   Tasks decisions: Accepted: fix-login Fix the login; add-tests Add tests. Rejected: rewrite Rewrite everything.
+   Todos decisions: Accepted: fix-login Fix the login; add-tests Add tests. Rejected: rewrite Rewrite everything.
    ```
 
    If the user wants the decided ones to go before the rest, the panel's **Send N decisions** button
@@ -27,27 +27,30 @@ declarations). It has no server, TUI or web part.
 ## What you see
 
 - **In the side panel's picker** (the list that offers Review, Browser, Terminal, Open file and
-  Media): one row, **Tasks** — `Tasks (N)` with the pending count in its label once there are
+  Media): one row, **Todos** — `Todos (N)` with the pending count in its label once there are
   any — and a tick while the tab is open.
-- **As a tab** of the session's side region, titled `Tasks`, or `Tasks (N)` with N pending.
-- **Above the composer** of a session with pending tasks: a small pill, `1 task pending` or
-  `N tasks pending`, that opens the Tasks tab when clicked. With no pending tasks there is no pill.
-- With no tasks: one quiet line, "No tasks need acceptance."
-- With tasks: a compact list. A pending task shows its title, its detail if it has one, and two
-  buttons, **Accept** and **Reject**. A decided task shows **Accepted** or **Rejected**, then
+- **As a tab** of the session's side region, titled `Todos`, or `Todos (N)` with N pending.
+- **Above the composer** of a session with pending to-dos: a small pill, `1 todo for you` or
+  `N todos for you`, that opens the Todos tab when clicked. With no pending to-dos there is no pill.
+- With no to-dos: one quiet line, "No todos need acceptance."
+- With to-dos: a compact list. A pending to-do shows its title, its detail if it has one, and two
+  buttons, **Accept** and **Reject**. A decided to-do shows **Accepted** or **Rejected**, then
   `Sent` once the decision has reached the agent, and stays listed until the agent clears it.
-- A task's text opens it wide: click it for the whole title and detail, then **Show less ▾**
-  folds it back. Closed, a task is one line of title and two of detail, with **Show more ▸**.
+- A to-do's text opens it wide: click it for the whole title and detail, then **Show less ▾**
+  folds it back. Closed, a to-do is one line of title and two of detail, with **Show more ▸**.
   **Accept** and **Reject** sit beside the text and never open or fold it.
-- Each task shows when it was added, as `Added Dec 28, 6:20 PM`, at the right of the line under
-  its text; it is the time the agent's request stored, and a task stored without one shows none.
+- Each to-do shows when it was added, as `Added Dec 28, 6:20 PM`, at the right of the line under
+  its text; it is the time the agent's request stored, and a to-do stored without one shows none.
 - While a decision has not been sent: a footer with a **Send N decisions** button. If a send
   failed, the footer says so and offers **Retry sending N decisions**. The footer stays after the
   agent has cleared the list, over the empty state, until that decision has been sent.
-- **A notification** when a request adds a pending task: "Tasks need your acceptance", with
-  "N tasks pending in the Tasks panel" under it. Desktop shows it when its window is not in front,
-  and a click opens the session. A request that only updates stored tasks never notifies, and
-  neither does a decision or a clear; a request that adds the same tasks again is not shown twice.
+- **A notification** when a request adds a pending to-do: "Todos", with
+  "N todos for you in the Todos panel" under it. Desktop shows it when its window is not in front,
+  and a click opens the session. A request that only updates stored to-dos never notifies, and
+  neither does a decision or a clear; a request that adds the same to-dos again is not shown twice.
+
+These are the user's to-dos, submitted by an agent for the user to decide — not the agent's own
+step list, which OpenCode's separate `todo` tool keeps.
 
 ## Install (OpenCode Desktop)
 
@@ -118,18 +121,20 @@ For one launch without installing: `opencode-desktop --plugin-dir <folder>`.
 2. Verify. **Settings › Extensions › Plugins** lists `opencode-tasks` as enabled. From a terminal,
    `opencode-desktop --plugin-index` prints every plugin and what it contributed. The plugin
    console shows `[tasks] loaded`.
-3. Open the side panel's picker: **Tasks** is there, beside Review.
+3. Open the side panel's picker: **Todos** is there, beside Review.
 
 ## For agents: the three tools
 
 On Desktop's client `rune` MCP server, so they exist only for a session that is open in a Desktop
-window (a remote server's session included: the tools run in Desktop, not on the server).
+window (a remote server's session included: the tools run in Desktop, not on the server). The
+names keep their `tasks_` prefix on purpose (agents' saved profiles and older docs reference
+them) even though the panel is now Todos; the descriptions say "to-do list for the user".
 
 | Tool | Does | Returns |
 | --- | --- | --- |
-| `tasks_request` | Stores 1 to 20 tasks (at most 50 at once) and opens the panel. A stored `id` keeps its decision and takes the new title and detail; a new `id` is a new pending task; `replace: true` drops every task the call does not name. | `added`, `updated` (ids), `removed` (count), the tasks, `counts`, and `state: "pending"` while any awaits a decision |
-| `tasks_status` | Reads. | each task's `id`, `title`, `detail`, `status`, `sent`, and `counts` |
-| `tasks_clear` | Empties the panel; with `resolvedOnly: true` only the decided tasks go. | `removed`, `counts` |
+| `tasks_request` | Stores 1 to 20 to-dos (at most 50 at once) and opens the panel. A stored `id` keeps its decision and takes the new title and detail; a new `id` is a new pending to-do; `replace: true` drops every to-do the call does not name. | `added`, `updated` (ids), `removed` (count), the to-dos, `counts`, and `state: "pending"` while any awaits a decision |
+| `tasks_status` | Reads. | each to-do's `id`, `title`, `detail`, `status`, `sent`, and `counts` |
+| `tasks_clear` | Empties the panel; with `resolvedOnly: true` only the decided to-dos go. | `removed`, `counts` |
 
 A call is scoped to the session it works for (`targetSessionId`, else `sessionId`), must answer
 within 30 seconds, and never waits for the user. A refused call changes nothing and names the rule
@@ -166,6 +171,12 @@ the folder route and enabled with `server-write`.
   quiet, its key) is exercised by `tests/test-gui.mjs` against a mock; its live display awaits a
   live pass. The picker row's `Tasks (N)` label (re-registered when the routed session's count
   changes) is exercised by the mock host; the first live look at it awaits a pass on 0.1.3.
+- **Renamed in 0.1.8, mock-tested only.** Everything the user sees now says Todos/to-dos (panel,
+  picker row and tab, the `1 todo for you` pill, the "Todos" notification, the `/todo` command and
+  the `Todos decisions:` message); the tool names, the `tasks` store and the `[tasks]` log tag are
+  unchanged, so nothing an agent saved stops working. The renamed wording is exercised by
+  `tests/test-gui.mjs` and awaits its own live Desktop pass; the live records above show the
+  0.1.0–0.1.7 wording ("Tasks"), which the rename replaced.
 
 ## Limitations
 
@@ -180,23 +191,23 @@ the folder route and enabled with `server-write`.
   server's own browser, knobs and settings tools are unaffected.
 - **The 30-second cap.** A tool call that waited for clicks would fail, so acceptance is
   asynchronous: the call returns, and a click sends a queued prompt.
-- **Where tasks live.** In Desktop's store for the session, in the Desktop profile that received
+- **Where to-dos live.** In Desktop's session store (`tasks`), in the Desktop profile that received
   them. Nothing is written to the server until a decision is sent.
 - **The notification is new in 0.1.1** and has not been shown on a real Desktop yet; the composer
   pill passed a live pass on 0.1.2. The notification follows Desktop's own rules and the user's
   notification preferences: it shows when the window is not in front, and the host drops a repeat
-  of the same notification for the same session and tasks.
+  of the same notification for the same session and to-dos.
 - **A send is a turn.** Each batch of decisions is one user prompt with `delivery: "queue"`, so the
   agent sees it when it finishes its current work. A send that fails leaves the decisions in the
   panel and says so; a retry resends the same message under the same id and cannot send the batch
   twice. A decision made while an earlier batch is unacknowledged goes in the next message, so the
   agent may get two short messages rather than one. A batch that has not got through stays
   sendable from the panel's footer even after the list is cleared.
-- **A decision is never dropped by a list change.** `tasks_clear` and `replace: true` remove tasks,
+- **A decision is never dropped by a list change.** `tasks_clear` and `replace: true` remove to-dos,
   not the decisions on them. When no batch is waiting, every decision not yet sent becomes the
   waiting batch, and the footer offers it over whatever is left of the list; the agent's call sends
-  nothing, the user still clicks **Send**. When a batch is already waiting, a task decided since it
-  was made stays listed until its decision can go in the next one, so a clear may leave one task
+  nothing, the user still clicks **Send**. When a batch is already waiting, a to-do decided since it
+  was made stays listed until its decision can go in the next one, so a clear may leave one to-do
   behind: `removed` and `counts` say so. The documented flow, clearing what `tasks_status` shows
   as sent, is unchanged.
 

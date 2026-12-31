@@ -6,13 +6,13 @@ targets:
     # One launch of OpenCode Desktop from the staged folder, on the reviewer's machine.
     host: null
     method: manual
-    healthcheck: "opencode-desktop --plugin-dir <staged folder>, then Settings > Extensions > Plugins lists opencode-tasks as enabled, and the side-panel picker lists Tasks"
+    healthcheck: "opencode-desktop --plugin-dir <staged folder>, then Settings > Extensions > Plugins lists opencode-tasks as enabled, and the side-panel picker lists Todos"
     requires_approval: false
   production:
     # The owner's Desktop: the four gui/ files in <data>/plugins/opencode-tasks/.
     host: null
     method: manual
-    healthcheck: "Settings > Extensions > Plugins lists opencode-tasks as enabled; the side-panel picker lists Tasks with its pending count; tasks_request opens the tab; an accepted task's decision arrives in the session once"
+    healthcheck: "Settings > Extensions > Plugins lists opencode-tasks as enabled; the side-panel picker lists Todos with its pending count; tasks_request opens the tab; an accepted to-do's decision arrives in the session once"
     requires_approval: true
 rollback:
   method: remove_plugin_folder

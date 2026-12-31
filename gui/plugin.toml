@@ -1,8 +1,8 @@
 id = "opencode-tasks"
-name = "Tasks"
-version = "0.1.7"
+name = "Todos"
+version = "0.1.8"
 contract = "1.22"
-description = "A task list an agent submits for explicit acceptance in the session's side panel."
+description = "A to-do list agents submit for explicit click acceptance in the session's side panel."
 capabilities = ["server-write"]
 
 [[stores]]

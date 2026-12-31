@@ -48,7 +48,7 @@ project-specific instructions for **opencode-tasks**.
   id. A Conflict (409) means the message is already on record.
 - The panel is offered once in the side-panel picker, through its `session.panel` menu item, and
   registers with `launcher: false`. The host lists launcher panels and menu items side by side
-  without merging them; `launcher: true` would list Tasks twice.
+  without merging them; `launcher: true` would list Todos twice.
 - The composer pill (`ctx.AddComposerPill`) answers `null` unless the session has pending tasks:
   its count is the pending one, and its click opens the tab. Do not make it a menu, and do not keep
   it for an empty or a fully decided list.

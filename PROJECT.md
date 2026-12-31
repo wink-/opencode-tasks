@@ -1,33 +1,35 @@
 ---
 type: Project
 title: "opencode-tasks"
-description: "Tasks panel for OpenCode Desktop: an agent-submitted task list that requires explicit click acceptance in the session side panel"
+description: "Todos panel for OpenCode Desktop: an agent-submitted to-do list that requires explicit click acceptance in the session side panel"
 tags: [project]
 x-lab-owner: "Oracle"
 x-lab-stage: lab
 x-lab-target: "opencode-plugin"
-x-lab-victory: "A Tasks tab appears once in Desktop's side-panel picker with its pending count; an agent submits, reads and clears tasks through three MCP tools; every task is decided by a click; each batch of decisions reaches the agent exactly once as a queued message; npm test, the type-check against the real declarations and lab eval pass, and Rob sees the panel work on his Desktop"
+x-lab-victory: "A Todos tab appears once in Desktop's side-panel picker with its pending count; an agent submits, reads and clears to-dos through three MCP tools; every to-do is decided by a click; each batch of decisions reaches the agent exactly once as a queued message; npm test, the type-check against the real declarations and lab eval pass, and Rob sees the panel work on his Desktop"
 x-lab-created: "2026-12-23T20:19:31Z"
-x-lab-updated: "2026-12-30T03:51:06Z"
+x-lab-updated: "2026-12-31T19:29:34Z"
 ---
 
 # opencode-tasks
 
-Tasks panel for OpenCode Desktop: an agent-submitted task list that requires explicit click acceptance in the session side panel
+Todos panel for OpenCode Desktop: an agent-submitted to-do list that requires explicit click acceptance in the session side panel (named "Tasks" before 0.1.8; the `tasks_` tool names are kept).
 
 ## Purpose
 
 An agent that proposes work should not be able to mark it accepted. This plugin gives the agent a
-way to hand a task list to the person (three MCP tools), gives the person a place to accept or
-reject each task by click (a tab of the session's side panel), and carries the decisions back to
+way to hand a to-do list to the person (three MCP tools), gives the person a place to accept or
+reject each to-do by click (a tab of the session's side panel), and carries the decisions back to
 the agent as one message. It serves Rob, who runs OpenCode Desktop against local and remote
-servers and wants a task list in the panel picker beside Review, Browser and Terminal.
+servers and wants a to-do list in the panel picker beside Review, Browser and Terminal — named
+Todos since 0.1.8, because another panel on his Desktop was already called Tasks.
 
 ## Scope
 
 - A GUI plugin for native OpenCode Desktop (plugin contract 1.22), loaded from the Desktop
   machine: `gui/plugin.toml`, `gui/init.js`, `gui/model.js`, `gui/panel.js`.
-- The panel, its single row in the side-panel picker, a palette command with a `/tasks` slash form.
+- The panel, its single row in the side-panel picker, a palette command with a `/todo` slash form
+  (the command id, like the tool names below, is unchanged by the 0.1.8 rename).
 - The tools `tasks_request`, `tasks_status` and `tasks_clear` on the client `rune` MCP server.
 - Sending decisions as a queued prompt with a message id that is stable for the batch.
 - Tests that hold the plugin to the release's declarations without a Desktop: a generated contract
@@ -36,16 +38,17 @@ servers and wants a task list in the panel picker beside Review, Browser and Ter
 
 ## Victory criteria
 
-- In Desktop's side-panel picker, **Tasks** appears once, beside Review, labeled `Tasks (N)` with
-  the pending count once there are tasks; it opens as a tab of the session's side region. Evidence:
-  the row was verified live on 2026-12-23; the `Tasks (N)` label is verified by the mock host and
-  awaits its first live pass on 0.1.3; see README.md § Verification.
-- `tasks_request` stores 1 to 20 tasks, returns at once and opens the panel; a refused call changes
+- In Desktop's side-panel picker, **Todos** appears once, beside Review, labeled `Todos (N)` with
+  the pending count once there are to-dos; it opens as a tab of the session's side region. Evidence:
+  the row was verified live on 2026-12-23 (as Tasks; renamed in 0.1.8, live pass pending); the
+  count-in-the-label behaviour is verified by the mock host, under both names; see README.md §
+  Verification.
+- `tasks_request` stores 1 to 20 to-dos, returns at once and opens the panel; a refused call changes
   nothing. Evidence: `tests/test-gui.mjs`, `tests/test-model.mjs`.
-- Every pending task shows **Accept** and **Reject**; nothing is accepted without a click.
+- Every pending to-do shows **Accept** and **Reject**; nothing is accepted without a click.
   Evidence: `tests/test-gui.mjs` counts the buttons and checks that a request sends nothing; both
   buttons and the queued decisions message were exercised live on 2026-12-23 (README.md § Verification).
-- When the last pending task is decided, exactly one message reaches the session; a send cannot be
+- When the last pending to-do is decided, exactly one message reaches the session; a send cannot be
   doubled by a second click or by a click during a send; a failed send keeps the decisions and
   retries with the same message and id; a decision made while a batch is unacknowledged goes in
   the next message, never under a second id; an acknowledgement never marks sent a decision that
@@ -53,8 +56,8 @@ servers and wants a task list in the panel picker beside Review, Browser and Ter
   agent. Evidence: `tests/test-gui.mjs`, `tests/test-model.mjs`, and the mutation check
   recorded in the pull request that adds it, where each of these guarantees is broken on purpose
   and the harness fails.
-- A session with pending tasks shows a composer pill with the count, and nothing otherwise; a click
-  opens the tab. A request that adds a pending task raises one notification, and nothing else does.
+- A session with pending to-dos shows a composer pill with the count, and nothing otherwise; a click
+  opens the tab. A request that adds a pending to-do raises one notification, and nothing else does.
   Evidence: `tests/test-gui.mjs`; the pill passed a live Desktop pass on 0.1.2, the notification's
   live display is still to come.
 - `npm test`, the type-check against the real 2.6.7 declarations and `eval/evaluate.sh` pass.
@@ -65,8 +68,8 @@ servers and wants a task list in the panel picker beside Review, Browser and Ter
 - No server, TUI or web part; nothing for OpenCode Web, which ignores external GUI packages.
 - No automatic acceptance, no "accept all", no timeout that decides for the user.
 - No changes to the servers' configuration, to the streetcats server, or to Rob's other plugins.
-- No task editing in the panel: the agent owns the list; the person only decides.
-- No synchronization of tasks between Desktop profiles: they live in the store of the Desktop that
+- No to-do editing in the panel: the agent owns the list; the person only decides.
+- No synchronization of to-dos between Desktop profiles: they live in the store of the Desktop that
   received them.
 
 ## Evaluation plan
@@ -115,3 +118,11 @@ servers and wants a task list in the panel picker beside Review, Browser and Ter
   no longer held) as a failure with a retry, and the scripts type-check under current TypeScript.
   Built on branch `feat/tasks-audit`, mock-tested, type-checked against the 2.6.7 declarations; a
   live Desktop pass on 0.1.7 is pending.
+- 2026-12-31: Version 0.1.8 renames the user-facing wording to Todos — the panel, picker row and
+  tab titles, the composer pill (`N todo(s) for you`), the notification, the palette command and
+  its new `/todo` slash form, and the queued `Todos decisions:` message — because the Desktop
+  showed two panels named Tasks (this plugin and a third-party task graph). The tool names, the `tasks`
+  store, the `[tasks]` log tag and the internal ids are kept on purpose: agents' saved profiles and
+  the docs reference them, and stored data names the store. Built on branch `feat/rename-todos`,
+  mock-tested and type-checked against the 2.6.7 declarations; a live Desktop pass on the renamed
+  panel is pending.

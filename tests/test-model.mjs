@@ -46,7 +46,7 @@ assert.deepEqual(
   },
 )
 // The batch waiting for the server is repaired like the items: what is not a batch is dropped.
-const outbox = { id: "msg_000000000000aaaaaaaaaaaaaa", text: "Tasks decisions: Accepted: a One.", createdAt: 9, items: [{ id: "a", status: "accepted", decidedAt: 2, createdAt: 1 }] }
+const outbox = { id: "msg_000000000000aaaaaaaaaaaaaa", text: "Todos decisions: Accepted: a One.", createdAt: 9, items: [{ id: "a", status: "accepted", decidedAt: 2, createdAt: 1 }] }
 assert.deepEqual(model.normalizeState({ items: [], outbox }).outbox, outbox)
 assert.equal(model.normalizeState({ items: [], outbox: { ...outbox, id: "not-a-message-id" } }).outbox, null)
 assert.equal(model.normalizeState({ items: [], outbox: { ...outbox, items: [{ id: "a", status: "pending" }] } }).outbox, null)
@@ -157,12 +157,12 @@ assert.equal(model.normalizeState({ items: [], outbox: "nope" }).outbox, null)
   const batch = model.unsentDecisions(state)
   assert.deepEqual(batch.map((item) => [item.id, item.status]), [["a", "accepted"], ["b", "rejected"]])
   assert.deepEqual(model.counts(state), { total: 3, pending: 1, accepted: 1, rejected: 1, unsent: 2 })
-  assert.equal(model.decisionsMessage(batch), "Tasks decisions: Accepted: a Fix login. Rejected: b Write tests.")
+  assert.equal(model.decisionsMessage(batch), "Todos decisions: Accepted: a Fix login. Rejected: b Write tests.")
   assert.equal(model.batchKey(batch), "a:accepted|b:rejected")
   // Only accepted, only rejected, none.
-  assert.equal(model.decisionsMessage(batch.filter((item) => item.status === "accepted")), "Tasks decisions: Accepted: a Fix login.")
-  assert.equal(model.decisionsMessage(batch.filter((item) => item.status === "rejected")), "Tasks decisions: Rejected: b Write tests.")
-  assert.equal(model.decisionsMessage([]), "Tasks decisions:")
+  assert.equal(model.decisionsMessage(batch.filter((item) => item.status === "accepted")), "Todos decisions: Accepted: a Fix login.")
+  assert.equal(model.decisionsMessage(batch.filter((item) => item.status === "rejected")), "Todos decisions: Rejected: b Write tests.")
+  assert.equal(model.decisionsMessage([]), "Todos decisions:")
   // A decision has a time of its own, which only a decision sets.
   state = model.decide(state, "a", "rejected", 40)
   assert.equal(state.items[0].decidedAt, 40)
@@ -179,7 +179,7 @@ assert.equal(model.normalizeState({ items: [], outbox: "nope" }).outbox, null)
   state = model.decide(state, "a", "accepted", 10)
   state = model.decide(state, "b", "rejected", 20)
   const batch = model.buildBatch("ses_1", state, 30)
-  assert.equal(batch.text, "Tasks decisions: Accepted: a Fix login. Rejected: b Write tests.")
+  assert.equal(batch.text, "Todos decisions: Accepted: a Fix login. Rejected: b Write tests.")
   assert.equal(batch.createdAt, 30)
   assert.deepEqual(batch.items, [
     { id: "a", status: "accepted", decidedAt: 10, createdAt: 1 },
@@ -275,7 +275,7 @@ assert.equal(model.normalizeState({ items: [], outbox: "nope" }).outbox, null)
   // the footer can send it once the task has left the list.
   const kept = model.clear(base(), { resolvedOnly: true }, 3, "ses_1")
   assert.deepEqual([ids(kept.state), kept.removed], [["b"], 1])
-  assert.match(kept.state.outbox.text, /^Tasks decisions: Accepted: a A\.$/)
+  assert.match(kept.state.outbox.text, /^Todos decisions: Accepted: a A\.$/)
   assert.deepEqual(kept.state.outbox.items, [{ id: "a", status: "accepted", decidedAt: 2, createdAt: 1 }])
   assert.equal(kept.state.outbox.createdAt, 3)
   assert.match(kept.state.outbox.id, /^msg_[0-9a-f]{12}[0-9A-Za-z]{14}$/)
@@ -307,7 +307,7 @@ assert.equal(model.normalizeState({ items: [], outbox: "nope" }).outbox, null)
   // A named task whose decision has not gone stays listed and joins that batch: one message carries both.
   const named = model.applyRequest(model.decide(base(), "b", "rejected", 4), request([{ id: "b", title: "B2" }], true), 5, "ses_1")
   assert.deepEqual([ids(named.state), named.removed], [["b"], 1])
-  assert.equal(named.state.outbox.text, "Tasks decisions: Accepted: a A. Rejected: b B.")
+  assert.equal(named.state.outbox.text, "Todos decisions: Accepted: a A. Rejected: b B.")
   assert.equal(model.counts(named.state).unsent, 1, "the named task's decision has not gone either")
   const ackedNamed = model.acknowledge(named.state, named.state.outbox, 6)
   assert.deepEqual([ackedNamed.sent, ackedNamed.state.items[0].sent, ackedNamed.state.outbox], [["b"], true, null])
@@ -342,12 +342,13 @@ assert.equal(model.slug("!!!"), "task")
 assert.equal(model.slug("a".repeat(60)), "a".repeat(28))
 
 // --- the pill and the notification ------------------------------------------------------------------------
-assert.equal(model.plural(1, "task"), "1 task")
-assert.equal(model.plural(3, "task"), "3 tasks")
-assert.equal(model.pillLabel(1), "1 task pending")
-assert.equal(model.pillLabel(3), "3 tasks pending")
-assert.equal(model.notificationBody(1), "1 task pending in the Tasks panel")
-assert.equal(model.notificationBody(3), "3 tasks pending in the Tasks panel")
+assert.equal(model.plural(1, "todo"), "1 todo")
+assert.equal(model.plural(3, "todo"), "3 todos")
+assert.equal(model.plural(2, "decision"), "2 decisions", "the footer counts decisions with the same helper")
+assert.equal(model.pillLabel(1), "1 todo for you")
+assert.equal(model.pillLabel(3), "3 todos for you")
+assert.equal(model.notificationBody(1), "1 todo for you in the Todos panel")
+assert.equal(model.notificationBody(3), "3 todos for you in the Todos panel")
 // The key names the session and the tasks added, whatever their order; another session or other
 // tasks give another.
 const noteId = model.notificationId("ses_1", ["a", "b"])
@@ -367,13 +368,13 @@ assert.deepEqual(added, ["b", "a"], "the caller's list is not reordered")
 // The notification itself: the session, and its server when that is known, so a click opens the session.
 assert.deepEqual(model.notification("ses_1", 2, ["a", "b"], "local"), {
   id: noteId,
-  title: "Tasks need your acceptance",
-  body: "2 tasks pending in the Tasks panel",
+  title: "Todos",
+  body: "2 todos for you in the Todos panel",
   sessionId: "ses_1",
   server: "local",
 })
 const withoutServer = model.notification("ses_1", 1, ["a"], undefined)
-assert.deepEqual(withoutServer, { id: model.notificationId("ses_1", ["a"]), title: "Tasks need your acceptance", body: "1 task pending in the Tasks panel", sessionId: "ses_1" })
+assert.deepEqual(withoutServer, { id: model.notificationId("ses_1", ["a"]), title: "Todos", body: "1 todo for you in the Todos panel", sessionId: "ses_1" })
 assert.equal(Object.hasOwn(withoutServer, "server"), false)
 assert.equal(Object.hasOwn(model.notification("ses_1", 1, ["a"], ""), "server"), false)
 
