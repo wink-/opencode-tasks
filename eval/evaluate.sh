@@ -8,6 +8,15 @@
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
+# Windows cannot check out a path that contains ':'; OpenCode's plugin manager then retries the clone
+# over SSH and fails with a misleading publickey error. Refuse to pass while such a path is tracked.
+if git ls-files 2>/dev/null | grep -q ':'; then
+  echo "FAIL: a tracked path contains ':' and cannot be checked out on Windows:" >&2
+  git ls-files | grep ':' | sed 's/^/  /' >&2
+  exit 1
+fi
+cd "$(dirname "$0")/.." || exit 1
+
 fail=0
 run() {
   local name="$1"
